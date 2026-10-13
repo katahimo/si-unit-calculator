@@ -28,12 +28,34 @@
 
 - Node.js 22.x
 - [pnpm](https://pnpm.io/) 9.x（`corepack enable` で有効化可能）
+- Android のネイティブビルドをする場合: JDK 17 + Android SDK（Android Studio）
+- [bws CLI](https://bitwarden.com/help/secrets-manager-cli/)（環境変数と署名鍵を Bitwarden から取るため）
 
 ### インストール
 
 ```bash
 pnpm install
 ```
+
+### 別の PC で構築する（初回だけ）
+
+```powershell
+git clone https://github.com/ohru131/si-unit-calculator.git && cd si-unit-calculator
+pnpm install
+
+winget install --id Bitwarden.BWS --exact                                    # bws CLI
+[Environment]::SetEnvironmentVariable("BWS_TOKEN_APPS", "<token>", "User")   # ma-apps のトークン
+# ここでターミナルを開き直す
+
+pnpm bws node scripts/restore-credentials.mjs    # 署名鍵を復元（この PC で1回だけ）
+```
+
+`restore-credentials.mjs` は Bitwarden から `credentials/android/keystore.jks` と
+`credentials.json`（アップロード鍵とその3つのパスワード）を書き出します。どちらも `.gitignore` 済み。
+**これを実行しないと release ビルドが debug 鍵で署名され、Play に弾かれます。**
+既にファイルがある場合は上書きせず停止します（上書きは `--force`）。
+
+運用の全体像は非公開リポジトリ `ohru131/handbook` の `secrets/README.md`。
 
 ## アプリの起動方法
 
@@ -83,7 +105,23 @@ pnpm android  # Android Studio + エミュレータが必要
 
 ## 環境変数
 
-いずれも未設定のままローカル動作を確認できます（購入まわりはRevenueCatのSDKキーが無いと無効化され、広告はGoogleのテストIDにフォールバックします）。設定する場合は `.env.example` をコピーして `.env` を作ってください。
+`.env` は使いません。値は [Bitwarden Secrets Manager](https://bitwarden.com/products/secrets-manager/) の
+プロジェクト `apps` に `UNITCALC__` 接頭辞で置き、実行時に `scripts/bws-env.mjs` が接頭辞を外して環境変数に入れます。
+
+```powershell
+winget install --id Bitwarden.BWS --exact                                    # bws CLI（初回のみ）
+[Environment]::SetEnvironmentVariable("BWS_TOKEN_APPS", "<token>", "User")   # ma-apps のトークン（初回のみ）
+# 設定後はターミナルを開き直す（ユーザー環境変数は既存セッションに反映されない）
+```
+
+`pnpm dev` / `pnpm android` / `pnpm ios` / `pnpm release` は注入込みです。包んでいないコマンドは
+`pnpm bws` を前置してください（例: `pnpm bws pnpm release:build`）。`check` / `lint` / `test` は注入しません。
+
+いずれの変数も未設定のままローカル動作を確認できます（購入まわりはRevenueCatのSDKキーが無いと無効化され、広告はGoogleのテストIDにフォールバックします）。
+
+Google Play Developer API のサービスアカウント鍵は `UNITCALC__GOOGLE_PLAY_SERVICE_ACCOUNT_JSON__FILE` として
+base64 で保管しており、実行時だけ一時ファイルに展開され、終了時に消えます。リポジトリには置きません。
+運用の全体像は非公開リポジトリ `ohru131/handbook` の `secrets/README.md`。
 
 | 変数名 | 用途 |
 |---|---|
