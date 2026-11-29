@@ -44,8 +44,6 @@ jobs:
         run: mkdir -p node_modules/react-native-css-interop/.cache && touch node_modules/react-native-css-interop/.cache/web.css
 
       - name: Export static web build
-        env:
-          GITHUB_PAGES_BASE_PATH: /${{ github.event.repository.name }}
         run: npx expo export -p web
 
       - name: Disable Jekyll processing
