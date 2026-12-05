@@ -252,14 +252,7 @@ git push origin vX.Y.Z                                 # ← タグは別に pus
 
 - **`git push origin vX.Y.Z` はタグだけを送る。ブランチの push は別に要る。** v1.3.0 で忘れて「タグは 1.3.0 なのに main は 1.2.0」が2日間残った。`git log origin/main..main` が空であることを確認してからタグを打つ。
 - **タグのメッセージに AAB の sha1 を書く。** Play の `edits.bundles.list` が返す sha1 と突き合わせれば「Play にあるのはこのコミットのビルドか」が後から確定できる。
-- **`gh` の active アカウントを確認する。** この端末には `katahimo-dev` と `ohru131` があり、**active が `katahimo-dev` だと push が 403 になる**（`Permission to ohru131/si-unit-calculator.git denied`）。credential helper が gh なので gh の active がそのまま効く。
-
-```bash
-gh auth status
-gh auth switch --hostname github.com --user ohru131
-# …作業…
-gh auth switch --hostname github.com --user katahimo-dev    # 終わったら戻す
-```
+- **リポジトリは 2026-12 に `katahimo/si-unit-calculator` へ移管した。** 移管後は `katahimo-dev`（Organization の管理者）と `ohru131` のどちらでも push できる（2026-12-05 に確認）。移管前は active が `katahimo-dev` だと push が 403 になった（`Permission to ohru131/si-unit-calculator.git denied`）。push が 403 になったら、`gh auth status` で active のアカウントと remote の URL（`https://github.com/katahimo/si-unit-calculator.git`）を確認する。credential helper が gh なので gh の active がそのまま効く。
 
 - 他人の作業が作業ツリーに混ざっているときは、**そのファイルを staging から外して自分の変更だけコミットする**。1ファイルの中で同居している場合は HEAD の内容に自分の変更だけ当てた blob を index に載せる:
 
@@ -350,7 +343,7 @@ gh release create vX.Y.Z --verify-tag --title "vX.Y.Z" --notes-file docs/release
 | 症状 | 原因 | 対処 |
 |---|---|---|
 | Metro に繋がらない（`UND_ERR_SOCKET`） | McAfee `macmnsvc.exe` が 8081 を占有 | 8082 で起動し `adb reverse` を2本 |
-| `git push` が 403 | `gh` の active が `katahimo-dev` | `gh auth switch --user ohru131`、終わったら戻す |
+| `git push` が 403 | gh の active アカウントに書き込み権が無い（移管前は `katahimo-dev` で発生） | `gh auth status` で確認し、`katahimo-dev` か `ohru131` に切り替える |
 | タグはあるのに main が古い | `git push origin <tag>` はタグしか送らない | ブランチを先に push し `git log origin/main..main` が空を確認 |
 | Play のアップロードが弾かれる | `app.config.ts` の `versionCode` 上げ忘れ / prebuild し忘れ | `android/app/build.gradle` の値を確認（`check` が拾う） |
 | デバッグビルドが「Unable to load script」 | dev-client がディープリンクを取りこぼし assets から読もうとした | dev-client のホームから「Recently opened」をタップ |

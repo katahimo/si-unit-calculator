@@ -203,9 +203,9 @@ const config: ExpoConfig = {
   experiments: {
     typedRoutes: true,
     reactCompiler: true,
-    // GitHub Pagesはリポジトリ名のサブパス配下（https://<user>.github.io/<repo>/）で配信されるため、
-    // その静的書き出しビルドでのみサブパスを付与する。GITHUB_PAGES_BASE_PATHはPages用のCIワークフロー
-    // でのみ設定する専用の環境変数なので、通常のExpo Go/開発サーバー起動やモバイルのネイティブビルド
+    // Web版は独自ドメイン（https://unitcalc.katahimo.com/）の直下で配信するため、現在はサブパスを付与しない。
+    // GitHub Pagesのサブパス配下（https://<user>.github.io/<repo>/）で配信し直す場合だけ、Pages用のCIワークフローで
+    // GITHUB_PAGES_BASE_PATHを設定する。通常のExpo Go/開発サーバー起動やモバイルのネイティブビルド
     // （eas build, expo run:ios/android）には一切影響しない。
     ...(process.env.GITHUB_PAGES_BASE_PATH ? { baseUrl: process.env.GITHUB_PAGES_BASE_PATH } : {}),
   },

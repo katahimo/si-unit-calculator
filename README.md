@@ -40,7 +40,7 @@ pnpm install
 ### 別の PC で構築する（初回だけ）
 
 ```powershell
-git clone https://github.com/ohru131/si-unit-calculator.git && cd si-unit-calculator
+git clone https://github.com/katahimo/si-unit-calculator.git && cd si-unit-calculator
 pnpm install
 
 winget install --id Bitwarden.BWS --exact                                    # bws CLI
