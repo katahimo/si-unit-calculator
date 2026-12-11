@@ -171,6 +171,12 @@ const config: ExpoConfig = {
         android: {
           buildArchs: ["armeabi-v7a", "arm64-v8a"],
           minSdkVersion: 24,
+          // release だけ R8 で DEX を縮める（Play Console の「DEX コードの最適化: 低」への対応）。
+          // 難読化されるので、クラッシュのスタックトレースを読むには mapping.txt が要る。
+          // AGP は AAB の BUNDLE-METADATA に mapping を同梱し、Play はそこから読む
+          // （scripts/release.mjs の check が同梱を確かめる）。
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
         },
       },
     ],
