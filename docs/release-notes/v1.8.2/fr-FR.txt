@@ -1,0 +1,1 @@
+Optimisation interne : le code de l'application est désormais réduit à la compilation, ce qui l'allège. Les calculs, les carnets ainsi que l'achat et la restauration de Pro fonctionnent comme avant.

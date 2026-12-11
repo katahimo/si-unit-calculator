@@ -4,7 +4,7 @@
 各PRは `## [Unreleased]` に1行足す。リリース時にその塊を `## [x.y.z] - YYYY-MM-DD` に改名し、同じコミットに `vx.y.z` の注釈付きタグを打つ。
 Play の「このバージョンの新機能」はここから写す。
 
-## [Unreleased]
+## [1.8.2] - 2026-12-11
 
 ### 内部
 - release ビルドで R8（コードの縮小・難読化）とリソースの縮小を有効にした。Play Console の「DEX コードの最適化: 低」への対応で、アプリのサイズが小さくなる。利用者から見える機能の変化は無い
@@ -128,7 +128,8 @@ Play の「このバージョンの新機能」はここから写す。
 
 Google Play クローズドテストに提出した最初のビルド（Shipaton 2026）。
 
-[Unreleased]: https://github.com/ohru131/si-unit-calculator/compare/v1.8.1...HEAD
+[Unreleased]: https://github.com/katahimo/si-unit-calculator/compare/v1.8.2...HEAD
+[1.8.2]: https://github.com/katahimo/si-unit-calculator/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/ohru131/si-unit-calculator/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/ohru131/si-unit-calculator/compare/v1.7.3...v1.8.0
 [1.7.3]: https://github.com/ohru131/si-unit-calculator/compare/v1.7.2...v1.7.3

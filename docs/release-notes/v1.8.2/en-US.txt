@@ -1,0 +1,1 @@
+Internal optimization: the app code is now shrunk at build time, which makes the app smaller. Calculations, notebooks, and Pro purchase and restore work exactly as before.

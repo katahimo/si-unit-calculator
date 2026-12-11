@@ -1,0 +1,1 @@
+Optimización interna: ahora el código de la app se reduce al compilarla, lo que disminuye su tamaño. Los cálculos, los cuadernos y la compra y restauración de Pro funcionan igual que antes.

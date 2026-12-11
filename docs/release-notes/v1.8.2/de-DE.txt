@@ -1,0 +1,1 @@
+Interne Optimierung: Der App-Code wird beim Erstellen jetzt verkleinert, dadurch ist die App kleiner. Berechnungen, Rechenhefte sowie Kauf und Wiederherstellung von Pro funktionieren wie bisher.
