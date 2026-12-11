@@ -48,6 +48,10 @@ const RELEASE_ROOT = join(ROOT, "release");
 const GRADLE_BUILD = join(ROOT, "android", "app", "build.gradle");
 const DEFAULT_AAB = join(ROOT, "android", "app", "build", "outputs", "bundle", "release", "app-release.aab");
 const DEFAULT_KEY = join(ROOT, "play-service-account-unitcalc.json");
+const GRADLE_PROPERTIES = join(ROOT, "android", "gradle.properties");
+// R8 の mapping。AGP が AAB に同梱し、Play はアップロードされた AAB からこれを読んで
+// クラッシュのスタックトレースを難読化解除する（別途 deobfuscationFiles を送る必要は無い）。
+const MAPPING_ENTRY = "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map";
 
 const API = "https://androidpublisher.googleapis.com/androidpublisher/v3";
 const UPLOAD_API = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3";
@@ -99,6 +103,9 @@ function readGradleVersions() {
   return {
     versionCode: Number(text.match(/versionCode (\d+)/)?.[1] ?? NaN),
     versionName: text.match(/versionName "([^"]+)"/)?.[1] ?? null,
+    // app.config.ts の expo-build-properties が prebuild でここへ書く。
+    minify: existsSync(GRADLE_PROPERTIES) &&
+      /^android\.enableMinifyInReleaseBuilds=true$/m.test(readText(GRADLE_PROPERTIES)),
   };
 }
 
@@ -244,6 +251,7 @@ function readAab(path) {
     versionCode: Number(attrs.versionCode),
     versionName: attrs.versionName ?? null,
     permissions: permissions.sort(),
+    hasMapping: readZipEntry(buf, MAPPING_ENTRY) !== null,
   };
 }
 
@@ -464,6 +472,9 @@ async function commandCheck(args, { quiet = false } = {}) {
     else ok("AAB はいまのソースより新しい");
     ok(`sha1 ${aab.sha1}`);
     ok(`権限 ${aab.permissions.length} 個: ${aab.permissions.map((p) => p.replace("android.permission.", "")).join(", ")}`);
+    if (aab.hasMapping) ok("R8 の mapping を同梱（Play がクラッシュの難読化解除に使う）");
+    else if (gradle?.minify) fail("R8 が有効なのに AAB に mapping が無い（Play のクラッシュが難読化されたままになる）");
+    else warn("R8 が無効（Play Console に「DEX コードの最適化: 低」が出る）");
   }
 
   const { keyPath, playState } = await loadPlayState(args, (e) => warn(`Play に問い合わせられなかった: ${e.message}`));

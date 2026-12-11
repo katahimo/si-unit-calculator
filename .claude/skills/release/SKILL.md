@@ -235,6 +235,8 @@ grep -c 'SYSTEM_ALERT_WINDOW' "$MM"                    # 0 でなければなら
 - **権限は13個**（1.2.0 以降の実測値。内訳は `CLAUDE.md` の「権限の実測値」）。増えていたら依存が権限を持ち込んでいる＝Play Console のデータセーフティで説明が要る。
 - **`SYSTEM_ALERT_WINDOW` が 0 であること。** `plugins/withoutReleaseOverlayPermission.js` が release からだけ外している。
 - 署名証明書が upload key と一致すること（不一致ならデバッグ鍵で署名されている）。
+- **R8 の mapping が AAB に同梱されていること**（`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`。`check` が見る）。release は R8 で難読化するので、これが無いと Play のクラッシュのスタックトレースが読めない。Play は AAB からこれを読むので、mapping.txt を別に送る必要は無い。
+- **R8 を有効にしたビルドは端末で一度動かして確かめる。** 縮小はリフレクションで使うクラスを消すことがあり、型チェックにもテストにも出ない。release APK は Play 版に上書きできない（上の §3）ので、クローズドテストに出したあと Play から入れて、起動・計算ノート（KaTeX）・購入画面・広告を見る。
 
 ---
 
