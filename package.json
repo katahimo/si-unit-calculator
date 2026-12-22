@@ -23,7 +23,7 @@
     "release": "node scripts/bws-env.mjs --project 057e4569-466e-4ff5-9d06-a1b7f02f57c6 --prefix UNITCALC__ --token-env BWS_TOKEN_APPS -- node scripts/release.mjs",
     "release:check": "node scripts/release.mjs check",
     "release:notes": "node scripts/release.mjs notes",
-    "release:build": "node scripts/release.mjs build",
+    "release:build": "node scripts/bws-env.mjs --project 057e4569-466e-4ff5-9d06-a1b7f02f57c6 --prefix UNITCALC__ --token-env BWS_TOKEN_APPS -- node scripts/release.mjs build",
     "release:pack": "node scripts/release.mjs pack",
     "release:upload": "node scripts/bws-env.mjs --project 057e4569-466e-4ff5-9d06-a1b7f02f57c6 --prefix UNITCALC__ --token-env BWS_TOKEN_APPS -- node scripts/release.mjs upload"
   },

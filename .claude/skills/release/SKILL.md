@@ -11,7 +11,9 @@ description: UnitCalc の正式バージョンアップを通しで行う。main
 
 ## 道具
 
-`scripts/release.mjs`（`pnpm release:<cmd>` のエイリアスあり）が AAB・トラック・リリースノートを担当する。**掲載情報（タイトル・説明・スクショ）は別系統で `scripts/push-play-listing.mjs`。**
+`scripts/release.mjs` が AAB・トラック・リリースノートを担当する。**掲載情報（タイトル・説明・スクショ）は別系統で `scripts/push-play-listing.mjs`。**
+
+**呼び出しは `pnpm release <cmd>` にする。** `pnpm release` は `scripts/bws-env.mjs` を前置したエイリアスで、RevenueCat・AdMob の値と Play のサービスアカウント鍵を Bitwarden から注入する（README「環境変数」）。**`.env` は使わない。** 無いのが正常で、`.env.bak` などから復元しない（v1.9.0 で素の `node scripts/release.mjs build` を叩き、値が無いのを見て `.env.bak` を戻してビルドした）。`build` は注入が無いと止まる。
 
 | コマンド | すること |
 |---|---|
@@ -21,6 +23,18 @@ description: UnitCalc の正式バージョンアップを通しで行う。main
 | `pack` | `release/vX.Y.Z/` に AAB・checksums・ノート・SUMMARY.md を集める（gitignore 済み） |
 | `upload` | Play へ上げる。**既定はドライラン**、`--validate` は読むだけ、`--commit` で実行 |
 | `ship` | `check` → `build` → `pack` を通しで |
+
+### Claude の bash から Bitwarden を使う
+
+`BWS_TOKEN_APPS` はユーザー環境変数に入っているが、**`bws` は PATH に入っていない**（winget の `Links` に置かれない）。最初に PATH へ足す:
+
+```bash
+export PATH="/c/Users/shimadzu/AppData/Local/Microsoft/WinGet/Packages/Bitwarden.BWS_Microsoft.Winget.Source_8wekyb3d8bbwe:$PATH"
+pnpm release check        # 先頭に「[bws-env] 9 件を注入 (UNITCALC__)」が出れば通っている
+```
+
+- **`$LOCALAPPDATA` から組まないこと。** Git Bash の変換で `D:\Users\...` になり、`bws secret list に失敗`（`spawnSync bws ENOENT`）で止まる。`/c/Users/...` で書く。
+- それでも `pnpm release` で届かなければ、`node scripts/bws-env.mjs --project 057e4569-466e-4ff5-9d06-a1b7f02f57c6 --prefix UNITCALC__ --token-env BWS_TOKEN_APPS -- node scripts/release.mjs <cmd>` を直接呼ぶ（`pnpm release` の中身そのもの）。
 
 ---
 
@@ -33,7 +47,7 @@ ListAgents                  # 同じディレクトリで動いている別セ�
 ```
 
 - **作業ツリーに身に覚えのない変更があったら、まず誰の変更かを確かめる。** このリポジトリは同じフォルダで複数セッションが動くことがあり、実際に v1.6.0 のとき別セッションが `scripts/release.mjs` を作りかけていた。**他人の途中の作業をリリースコミットに巻き込まない**（コミット範囲を分けるか、利用者に確認する）。
-- `.env` / `credentials.json` / `play-service-account-unitcalc.json` / `android/` / `credentials/` は **すべて gitignore 対象**。fast-forward やチェックアウトでは壊れないが、`git clean -xdf` は絶対に打たない。
+- `credentials.json` / `play-service-account-unitcalc.json` / `android/` / `credentials/` は **すべて gitignore 対象**（`credentials*` が無い PC では `pnpm bws node scripts/restore-credentials.mjs` で Bitwarden から書き出す）。fast-forward やチェックアウトでは壊れないが、`git clean -xdf` は絶対に打たない。
 
 ---
 
@@ -59,7 +73,7 @@ git diff --stat <前のHEAD>..HEAD -- package.json pnpm-lock.yaml
 
 ```bash
 npx tsc --noEmit      # 0エラー（環境によっては @/global.css の1件だけ出る）
-npx vitest run        # 全pass（.env があれば revenuecat の2件も通る）
+pnpm bws npx vitest run   # 全pass（Bitwarden の値が無いと revenuecat の2件だけ落ちる）
 npx expo lint         # 2エラー・0警告（app/(tabs)/index.tsx の既存分のみ）
 ```
 
@@ -162,10 +176,10 @@ adb shell settings put system font_scale 1.0
 **versionCode は推測しない。Play に問い合わせる。**
 
 ```bash
-node scripts/release.mjs check          # 使用済み versionCode と各トラックの配信状況を実測して出す
+pnpm release check          # 使用済み versionCode と各トラックの配信状況を実測して出す
 ```
 
-`scripts/release.mjs` が無い場合は `play-service-account-unitcalc.json` で `androidpublisher` の `edits.create` → `edits.bundles.list` / `edits.tracks.list` を読み、**edit は commit せず DELETE する**（読むだけで何も変わらない）。JWT の組み方は `scripts/push-play-listing.mjs` の `getAccessToken` を流用する。
+`scripts/release.mjs` が無い場合はサービスアカウント鍵で `androidpublisher` の `edits.create` → `edits.bundles.list` / `edits.tracks.list` を読み、**edit は commit せず DELETE する**（読むだけで何も変わらない）。JWT の組み方は `scripts/push-play-listing.mjs` の `getAccessToken` を流用する。
 
 - `version`（利用者に見える番号）は手で決める。機能追加があれば minor、修正だけなら patch。
 - `versionCode` は **Play で未使用の最小の値**。Play が要求するのは単調増加だけ。
@@ -201,11 +215,10 @@ sed -i 's/^## \[Unreleased\]$/## [1.6.0] - 2026-09-22/' CHANGELOG.md
 ## 6. ネイティブへ反映してビルド
 
 ```bash
-npx expo prebuild -p android      # android/ を作り直す（versionCode/versionName が入る）
-cd android && ./gradlew.bat bundleRelease --console=plain    # 約20分
+pnpm release build      # prebuild + bundleRelease を通しで。約20分。出力はファイルへリダイレクトしてバックグラウンドで
 ```
 
-または `node scripts/release.mjs build`（`prebuild` + `bundleRelease` を通しでやる）。
+- **`npx expo prebuild` / `gradlew bundleRelease` を素で叩かない。** RevenueCat・AdMob の値はビルド時に AAB へ焼き込まれるので、注入が無いと**課金が無効・広告がテストIDの AAB がエラー無しでできる**。`release.mjs build` は値が無ければ止まるが、gradle を直に叩くとその検査も通らない。手で分けて実行するなら両方に `pnpm bws` を前置する。
 
 - **`expo prebuild` は android/ を丸ごと消して作り直す**（"Clearing android"）。ビルドキャッシュ（`.cxx` / `build`）も消えるのでフルビルドになる。これは想定どおり。
 - `android/keystore.properties` は `plugins/withLocalReleaseSigning.js` が `credentials.json` から毎回生成する。**手で書かない。**
@@ -217,7 +230,7 @@ cd android && ./gradlew.bat bundleRelease --console=plain    # 約20分
 
 ## 7. AAB を実物で検証
 
-`node scripts/release.mjs check` が全部やる。手でやるなら:
+`pnpm release check` が全部やる。手でやるなら:
 
 ```bash
 AAB=android/app/build/outputs/bundle/release/app-release.aab
@@ -271,7 +284,7 @@ git update-index --cacheinfo 100644,$(git hash-object -w /tmp/pkg.json),package.
 `docs/release-notes/vX.Y.Z/<Playの掲載言語>.txt` に**7ロケール**置く: `en-US` / `ja-JP` / `es-ES` / `es-419` / `pt-BR` / `de-DE` / `fr-FR`。
 
 ```bash
-node scripts/release.mjs notes        # 雛形を作る（--from-play で Play にある前版を取り込む）
+pnpm release notes        # 雛形を作る（--from-play で Play にある前版を取り込む）
 ```
 
 - **500字上限**（`check` が数える）。**ラテン系（es / fr / de / pt-BR）は日本語・英語より1〜2割長くなる**ので、英語で収まる文面をそのまま訳すと超える（v1.7.1 は es 503字・fr 509字で一度超えた）。書いたらその場で測る:
@@ -292,13 +305,16 @@ node scripts/release.mjs notes        # 雛形を作る（--from-play で Play �
 ## 10. Play へ AAB を上げる
 
 ```bash
-node scripts/release.mjs upload                                   # ドライラン（通信しない）
-node scripts/release.mjs upload --validate --key play-service-account-unitcalc.json   # Play を読むだけ
-node scripts/release.mjs upload --commit  --key play-service-account-unitcalc.json    # 実行
+pnpm release upload                 # ドライラン（通信しない）
+pnpm release upload --validate      # Play を読むだけ
+pnpm release upload --commit        # 実行
 ```
+
+鍵は `--key` を付けなければ、Bitwarden が注入した `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` → リポジトリ直下の `play-service-account-unitcalc.json` の順で使う。
 
 - **必ず ドライラン → `--validate` → `--commit` の順で確かめる。** AAB は一度送ると versionCode が使用済みとして残りうるので、「お試しで送る」は存在しない。
 - 既定は **alpha トラック / status completed**。本番へ出すなら `--track production` を明示する（**利用者の判断を仰ぐこと**）。
+- **production への `--commit` は 403（`The caller does not have permission`）で失敗する**（v1.9.0 で確認）。サービスアカウント `unitcalc-play-api-20260912` に本番リリースの権限が無いため。edit は commit されないので Play は何も変わらない。本番は利用者が Play Console で alpha のリリースを昇格させるか、サービスアカウントに「製品版トラックへのリリース」の権限を付けてもらう。
 - `check` に NG があると `--commit` は通らない。`--force` はあるが、**NG の中身がリリースと無関係だと確認できたときだけ**使う（例: 他セッションの未コミット変更）。
 - 上げたあと、Play を読み直して `alpha: UnitCalc X.Y.Z [versionCode]` と sha1 がタグのメッセージと一致することを確認する。
 
@@ -315,10 +331,12 @@ git log --oneline <前回リリースのタグ>..HEAD -- docs/store-listing-copy
 出力が空なら**この手順は丸ごと飛ばす**（v1.7.1 はそうだった）。
 
 ```bash
-node scripts/push-play-listing.mjs                                         # ドライラン
-node scripts/push-play-listing.mjs --validate --key play-service-account-unitcalc.json
-node scripts/push-play-listing.mjs --commit  --key play-service-account-unitcalc.json
+pnpm bws node scripts/push-play-listing.mjs               # ドライラン
+pnpm bws node scripts/push-play-listing.mjs --validate
+pnpm bws node scripts/push-play-listing.mjs --commit
 ```
+
+鍵は Bitwarden が注入する `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` を読む（`--key` で上書きできる）。
 
 情報源は `docs/store-listing-copy.md`（文言）と `submission-assets/README.md`（言語ごとの8枚とその順）。**スクリプトに数字や文言を書かない。**
 
@@ -354,4 +372,7 @@ gh release create vX.Y.Z --verify-tag --title "vX.Y.Z" --notes-file docs/release
 | `expo start` が起動直後に死ぬ | 出力を `\| head -N` に通して SIGPIPE | ログはファイルへリダイレクトし、起動判定は `/status` が 200 を返すか |
 | キーパッドのタップが1つ隣に入る | 読んだスクショが縮小表示されている | 表示倍率を掛けてから `input tap`、打鍵ごとにスクショで確認 |
 | リリースノートが500字を超える | ラテン系は英語より1〜2割長い | 書いた直後に `len()` で測る |
+| `.env` が無く、ビルドに値が入らない | `.env` は使わない運用（Bitwarden から注入）。素の `node scripts/release.mjs build` を叩いた | `pnpm release build`。`.env` を復元しない |
+| `bws secret list に失敗`（終了コード null） | `bws` が PATH に無い、または `$LOCALAPPDATA` で組んだ PATH が D: に化けた | 「Claude の bash から Bitwarden を使う」の `/c/Users/...` の PATH を足す |
+| production への `--commit` が 403 | サービスアカウントに本番リリースの権限が無い | 利用者が Play Console で昇格させる |
 | debug のリビルドに10分待った | JS だけの変更なら不要 | `git diff -- package.json pnpm-lock.yaml app.config.ts plugins/` が空なら既存の `.debug` を使う |

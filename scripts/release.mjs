@@ -6,15 +6,17 @@
 // 「このバージョンの新機能」だけ。
 //
 // 使い方:
-//   node scripts/release.mjs check                    # 検査だけ。鍵があれば Play の実測も突き合わせる
-//   node scripts/release.mjs notes                    # リリースノートの雛形を作る
-//   node scripts/release.mjs notes --from-play        # いま Play に載っている文面を下敷きにする
-//   node scripts/release.mjs build                    # prebuild + gradlew bundleRelease
-//   node scripts/release.mjs pack                     # release/vX.Y.Z/ に一式集める
-//   node scripts/release.mjs upload                   # ドライラン（通信しない）
-//   node scripts/release.mjs upload --validate        # Play を読んで衝突だけ確かめ、何も変えない
-//   node scripts/release.mjs upload --commit          # **ここで初めて配信される**
-//   node scripts/release.mjs ship                     # check → build → pack を通しで
+//   pnpm release check                    # 検査だけ。鍵があれば Play の実測も突き合わせる
+//   pnpm release notes                    # リリースノートの雛形を作る
+//   pnpm release notes --from-play        # いま Play に載っている文面を下敷きにする
+//   pnpm release build                    # prebuild + gradlew bundleRelease
+//   pnpm release pack                     # release/vX.Y.Z/ に一式集める
+//   pnpm release upload                   # ドライラン（通信しない）
+//   pnpm release upload --validate        # Play を読んで衝突だけ確かめ、何も変えない
+//   pnpm release upload --commit          # **ここで初めて配信される**
+//   pnpm release ship                     # check → build → pack を通しで
+//   値（RevenueCat・AdMob・Play の鍵）は `pnpm release` が Bitwarden から注入する（scripts/bws-env.mjs）。
+//   build は注入が無いと止まる。check / notes / pack / upload は鍵ファイルがあれば素の node でも動く。
 //
 // 安全設計（push-play-listing.mjs と同じ考え方）:
 //   * upload の既定はドライラン。`--commit` を打つまで Play は一切変わらない。
@@ -48,6 +50,12 @@ const RELEASE_ROOT = join(ROOT, "release");
 const GRADLE_BUILD = join(ROOT, "android", "app", "build.gradle");
 const DEFAULT_AAB = join(ROOT, "android", "app", "build", "outputs", "bundle", "release", "app-release.aab");
 const DEFAULT_KEY = join(ROOT, "play-service-account-unitcalc.json");
+// Android の release AAB に焼き込まれる値。無いと課金が無効になり、広告は Google のテストIDになる。
+const RELEASE_ENV = [
+  "EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY",
+  "EXPO_PUBLIC_ADMOB_ANDROID_APP_ID",
+  "EXPO_PUBLIC_ADMOB_BANNER_UNIT_ID",
+];
 const GRADLE_PROPERTIES = join(ROOT, "android", "gradle.properties");
 // R8 の mapping。AGP が AAB に同梱し、Play はアップロードされた AAB からこれを読んで
 // クラッシュのスタックトレースを難読化解除する（別途 deobfuscationFiles を送る必要は無い）。
@@ -327,6 +335,9 @@ function resolveKeyPath(explicit) {
     if (!existsSync(explicit)) throw new Error(`鍵が見つからない: ${explicit}`);
     return explicit;
   }
+  // bws-env.mjs 経由なら Bitwarden の鍵が一時ファイルに展開されてここに入る（push-play-listing.mjs と同じ）。
+  const fromEnv = process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+  if (fromEnv && existsSync(fromEnv)) return fromEnv;
   return existsSync(DEFAULT_KEY) ? DEFAULT_KEY : null;
 }
 
@@ -589,6 +600,12 @@ function commandBuild(args) {
     // これが無いと release はデバッグ鍵で署名され、Play が受け取らない（plugins/withLocalReleaseSigning.js）。
     throw new Error("credentials.json が無い。デバッグ鍵で署名された AAB は Play に弾かれる（eas credentials -p android で落とす）");
   }
+  // 値は Bitwarden から bws-env.mjs が注入する（.env は使わない）。素の `node scripts/release.mjs build` で
+  // 走らせると、課金が無効・広告がテストIDの AAB がエラー無しでできてしまう。
+  const missingEnv = RELEASE_ENV.filter((name) => !process.env[name]);
+  if (missingEnv.length) {
+    throw new Error(`${missingEnv.join(", ")} が未設定。\`pnpm release build\`（Bitwarden から注入する）で実行する`);
+  }
   if (!args.skipPrebuild) run("npx", ["expo", "prebuild", "-p", "android", "--no-install"]);
   // cmd.exe は cwd から実行ファイルを解決しない（PATH だけを見る）ので `.\` が要る。付け忘れると
   // 「内部コマンドまたは外部コマンド…として認識されていません」で prebuild だけ通って落ちる。
@@ -765,7 +782,7 @@ node scripts/release.mjs <command> [options]
   upload   Play へ上げる（既定はドライラン。--validate で読むだけ、--commit で実行）
   ship     check → build → pack を通しで
 
-  --key <path>      サービスアカウントの鍵（既定: play-service-account-unitcalc.json があれば使う）
+  --key <path>      サービスアカウントの鍵（既定: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON → play-service-account-unitcalc.json の順）
   --package <id>    パッケージ名（既定: ${DEFAULT_PACKAGE}）
   --aab <path>      AAB のパス（既定: android/app/build/outputs/bundle/release/app-release.aab）
   --track <name>    alpha / beta / internal / production（既定: alpha）
