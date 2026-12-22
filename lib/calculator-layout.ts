@@ -51,23 +51,31 @@ export type CalculatorLayout = {
   resultCardPaddingVertical: number;
   /**
    * **式キーボードのパネル（既定は「単位」）を最初から開いておくか。**
-   * 単位パネルは接頭語キー行＋単位レールで約70dp使う。縦に余裕のある端末では開いていた方が
+   * 接頭語キー行と、入力欄の下の単位レールで合わせて約70dp使う。縦に余裕のある端末では開いていた方が
    * 単位を打つ手数が減るが、低い端末ではその70dpが結果カードの表示域そのものなので畳んでおく
    * （「単位」を押せば従来どおり出る）。
    */
   keyboardPanelOpenByDefault: boolean;
+  /**
+   * **入力欄の直下の単位レールを、開いているツールに関係なく出しておくか。**
+   * 縦が足りない端末では「単位」を開いている間だけ出す。**360×640 で常に出すと、`ABC` パネル（4行）を
+   * 開いて式が2行に折り返したときにキーパッド下段がタブバーに潜る**（レールの1行ぶんがそのまま溢れる）。
+   */
+  unitRailAlwaysVisible: boolean;
 };
+
+type LayoutStage = Omit<CalculatorLayout, "fontFactor" | "unitRailAlwaysVisible">;
 
 // **middleMinHeight は「結果の数字の行が必ず入る高さ」。** 結果カードの上半分（＝数字まで）は
 // スクロールの外に固定してあるので、この下限を割ると数字そのものが切り取られる。値は
 // resultCardPaddingVertical + （見出し行 28、出すときだけ）+ 数字のmarginTop 2 + resultValueMinHeight。
-const REGULAR: Omit<CalculatorLayout, "fontFactor"> = { inputRowHeight: 44, keyboardPanelOpenByDefault: true, keyHeight: 42, keyRowGap: 6, keyRowMinHeight: 30, middleMinHeight: 84, panelsScrollHorizontally: false, resultCardPaddingVertical: 10, resultValueFontSize: 36, resultValueMinHeight: 44, screenPaddingBottom: 12, screenGap: 6, showResultCardLabel: true };
-const COMPACT: Omit<CalculatorLayout, "fontFactor"> = { inputRowHeight: 42, keyboardPanelOpenByDefault: true, keyHeight: 38, keyRowGap: 5, keyRowMinHeight: 28, middleMinHeight: 49, panelsScrollHorizontally: true, resultCardPaddingVertical: 9, resultValueFontSize: 32, resultValueMinHeight: 38, screenPaddingBottom: 4, screenGap: 5, showResultCardLabel: false };
-const DENSE: Omit<CalculatorLayout, "fontFactor"> = { inputRowHeight: 40, keyboardPanelOpenByDefault: false, keyHeight: 34, keyRowGap: 4, keyRowMinHeight: 26, middleMinHeight: 43, panelsScrollHorizontally: true, resultCardPaddingVertical: 7, resultValueFontSize: 28, resultValueMinHeight: 34, screenPaddingBottom: 4, screenGap: 4, showResultCardLabel: false };
+const REGULAR: LayoutStage = { inputRowHeight: 44, keyboardPanelOpenByDefault: true, keyHeight: 42, keyRowGap: 6, keyRowMinHeight: 30, middleMinHeight: 84, panelsScrollHorizontally: false, resultCardPaddingVertical: 10, resultValueFontSize: 36, resultValueMinHeight: 44, screenPaddingBottom: 12, screenGap: 6, showResultCardLabel: true };
+const COMPACT: LayoutStage = { inputRowHeight: 42, keyboardPanelOpenByDefault: true, keyHeight: 38, keyRowGap: 5, keyRowMinHeight: 28, middleMinHeight: 49, panelsScrollHorizontally: true, resultCardPaddingVertical: 9, resultValueFontSize: 32, resultValueMinHeight: 38, screenPaddingBottom: 4, screenGap: 5, showResultCardLabel: false };
+const DENSE: LayoutStage = { inputRowHeight: 40, keyboardPanelOpenByDefault: false, keyHeight: 34, keyRowGap: 4, keyRowMinHeight: 26, middleMinHeight: 43, panelsScrollHorizontally: true, resultCardPaddingVertical: 7, resultValueFontSize: 28, resultValueMinHeight: 34, screenPaddingBottom: 4, screenGap: 4, showResultCardLabel: false };
 // 文字を最大まで大きくした低い端末（表示サイズも大きくしていると dp の画面高さ自体が縮む）向け。
 // ここまで来たら結果カードはほぼ畳まれてよい（中身はこの中でスクロールする）——キーが押せない方が困る。
 // 押しやすさの下限（44dp）は割るが、押せる状態にする方を優先する。
-const ULTRA: Omit<CalculatorLayout, "fontFactor"> = { inputRowHeight: 38, keyboardPanelOpenByDefault: false, keyHeight: 30, keyRowGap: 3, keyRowMinHeight: 24, middleMinHeight: 38, panelsScrollHorizontally: true, resultCardPaddingVertical: 6, resultValueFontSize: 24, resultValueMinHeight: 30, screenPaddingBottom: 4, screenGap: 3, showResultCardLabel: false };
+const ULTRA: LayoutStage = { inputRowHeight: 38, keyboardPanelOpenByDefault: false, keyHeight: 30, keyRowGap: 3, keyRowMinHeight: 24, middleMinHeight: 38, panelsScrollHorizontally: true, resultCardPaddingVertical: 6, resultValueFontSize: 24, resultValueMinHeight: 30, screenPaddingBottom: 4, screenGap: 3, showResultCardLabel: false };
 
 export const resolveFontFactor = (fontScale: number, cap = CALCULATOR_MAX_FONT_SCALE) => {
   // fontScale が読めない環境（テスト・Web の一部）では等倍のまま扱う。縮める方向にしか働かせない。
@@ -98,12 +106,14 @@ export const resolveCalculatorLayout = ({ bannerHeight = 0, fontScale, height }:
       : effectiveHeight >= DENSE_HEIGHT_THRESHOLD
         ? DENSE
         : ULTRA;
-  return { ...base, fontFactor };
+  return { ...base, fontFactor, unitRailAlwaysVisible: effectiveHeight >= UNIT_RAIL_ALWAYS_VISIBLE_HEIGHT };
 };
 
 const REGULAR_HEIGHT_THRESHOLD = 640;
 const COMPACT_HEIGHT_THRESHOLD = 560;
 const DENSE_HEIGHT_THRESHOLD = 480;
+// `ABC` パネル・2行の式・開いたカテゴリ一覧が重なってもキーパッドが動かない高さ。
+const UNIT_RAIL_ALWAYS_VISIBLE_HEIGHT = 720;
 
 const roundToHalf = (value: number) => Math.round(value * 2) / 2;
 
