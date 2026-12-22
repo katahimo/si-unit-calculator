@@ -1,0 +1,3 @@
+Les suggestions d'unités de la calculatrice se trouvent désormais juste sous le champ de saisie, et non plus au-dessus du clavier : on voit ainsi à quelle partie de l'expression elles s'appliquent. La liste des catégories s'ouvre sous les suggestions.
+
+Sur les écrans plus hauts, les suggestions d'unités restent visibles pendant que ABC ou f(x) est ouvert.

@@ -1,0 +1,3 @@
+Die Einheitenvorschläge im Rechner stehen jetzt direkt unter dem Eingabefeld statt über dem Tastenfeld. So ist sofort zu sehen, zu welcher Stelle des Ausdrucks sie gehören. Die Kategorienliste öffnet sich unterhalb der Vorschläge.
+
+Auf höheren Bildschirmen bleiben die Einheitenvorschläge sichtbar, während ABC oder f(x) geöffnet ist.

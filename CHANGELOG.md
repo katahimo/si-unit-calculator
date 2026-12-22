@@ -4,7 +4,7 @@
 各PRは `## [Unreleased]` に1行足す。リリース時にその塊を `## [x.y.z] - YYYY-MM-DD` に改名し、同じコミットに `vx.y.z` の注釈付きタグを打つ。
 Play の「このバージョンの新機能」はここから写す。
 
-## [Unreleased]
+## [1.9.0] - 2026-12-22
 
 ### 変更
 - 電卓の単位の候補を、キーパッドの上から入力欄のすぐ下へ移した。カテゴリの一覧は候補の下に開く。縦に余裕のある端末では、`ABC` や `f(x)` を開いている間も候補が出たままになる
@@ -133,7 +133,8 @@ Play の「このバージョンの新機能」はここから写す。
 
 Google Play クローズドテストに提出した最初のビルド（Shipaton 2026）。
 
-[Unreleased]: https://github.com/katahimo/si-unit-calculator/compare/v1.8.2...HEAD
+[Unreleased]: https://github.com/katahimo/si-unit-calculator/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/katahimo/si-unit-calculator/compare/v1.8.2...v1.9.0
 [1.8.2]: https://github.com/katahimo/si-unit-calculator/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/ohru131/si-unit-calculator/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/ohru131/si-unit-calculator/compare/v1.7.3...v1.8.0

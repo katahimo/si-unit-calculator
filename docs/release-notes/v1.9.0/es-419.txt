@@ -1,0 +1,3 @@
+Las sugerencias de unidades de la calculadora están ahora justo debajo del campo de entrada, en lugar de encima del teclado, así se ve a qué parte de la expresión corresponden. La lista de categorías se abre debajo de las sugerencias.
+
+En pantallas más altas, las sugerencias de unidades siguen visibles mientras ABC o f(x) está abierto.

@@ -1,0 +1,3 @@
+Unit suggestions in the calculator now sit right below the input field instead of above the keypad, so you can see which part of the expression they apply to. The category list opens below the suggestions.
+
+On taller screens, the unit suggestions stay visible while ABC or f(x) is open.
