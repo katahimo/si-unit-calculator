@@ -34,7 +34,7 @@ describe("resolveCalculatorLayout", () => {
     const layout = resolveCalculatorLayout({ fontScale: 1, height: 640 });
     // screenPaddingBottom だけは 4 から 12 へ意図的に広げてある（`=` の真下にある「設定」タブの
     // 誤タップ対策。縮む先は middle で、この段階では下限に対して十分な余裕がある）。
-    expect(layout).toEqual({ fontFactor: 1, inputRowHeight: 44, keyboardPanelOpenByDefault: true, keyHeight: 42, keyRowGap: 6, keyRowMinHeight: 30, middleMinHeight: 84, panelsScrollHorizontally: false, resultCardPaddingVertical: 10, resultValueFontSize: 36, resultValueMinHeight: 44, screenPaddingBottom: 12, screenGap: 6, showResultCardLabel: true });
+    expect(layout).toEqual({ fontFactor: 1, inputRowHeight: 44, keyboardPanelOpenByDefault: true, keyHeight: 42, keyRowGap: 6, keyRowMinHeight: 30, middleMinHeight: 84, panelsScrollHorizontally: false, resultCardPaddingVertical: 10, resultValueFontSize: 36, resultValueMinHeight: 44, screenPaddingBottom: 12, screenGap: 6, showResultCardLabel: true, unitRailAlwaysVisible: false });
   });
 
   it("画面が低い段階ではパネルを1行の横スクロールに畳む", () => {
@@ -102,6 +102,14 @@ describe("resolveCalculatorLayout", () => {
     expect(resolveCalculatorLayout({ fontScale: 1, height: 600 }).keyboardPanelOpenByDefault).toBe(true);
     expect(resolveCalculatorLayout({ fontScale: 1, height: 520 }).keyboardPanelOpenByDefault).toBe(false);
     expect(resolveCalculatorLayout({ fontScale: 1, height: 460 }).keyboardPanelOpenByDefault).toBe(false);
+  });
+
+  it("単位レールの常時表示は、縦に余裕のある端末だけにする", () => {
+    // 360×640 で出し続けると、`ABC` パネルと2行の式が重なったときにキーパッドがタブバーへ潜る。
+    expect(resolveCalculatorLayout({ fontScale: 1, height: 780 }).unitRailAlwaysVisible).toBe(true);
+    expect(resolveCalculatorLayout({ fontScale: 1, height: 640 }).unitRailAlwaysVisible).toBe(false);
+    expect(resolveCalculatorLayout({ bannerHeight: 50, fontScale: 1, height: 740 }).unitRailAlwaysVisible).toBe(false);
+    expect(resolveCalculatorLayout({ fontScale: 1.2, height: 780 }).unitRailAlwaysVisible).toBe(false);
   });
 
   it("バナー広告のぶんを引いてから段階を選ぶ", () => {

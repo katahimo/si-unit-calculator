@@ -1694,52 +1694,17 @@ export default function CalculatorScreen() {
     </Pressable>
   );
 
-  /** レールを入力欄の直下へ移すか。OSのキーボードが画面の下半分を覆っている間だけ true。
+  /** 単位レールを出すか。縦に余裕のある端末では、どのツールを開いていても出しておく。
+   * 低い端末ではレールの1行（約40px）が結果カードの表示域を圧迫するので、「単位」を開いている
+   * 間だけにする。OSのキーボードで打っている間は `5mpa` の修正候補が要るので高さを問わず出す。
    *
-   * **Webは移さない。** あちらは式をタップした時点で隠しTextInputへフォーカスが移る
-   * （物理キーボードで打つにはフォーカスが要るのでそうしている）ため、isKeyboardInputActive は
-   * タップのたびに true になる。同じ条件で移すと、式に触るたびにレールが画面の上下へ飛び回る。
-   * そもそもWebに軟キーボードは無く、レールが隠れることもないので移す理由が無い。 */
-  const isRailNearInput = Platform.OS !== "web" && isKeyboardInputActive;
-
-  /** 単位パレット（カテゴリチップ＋単位の候補レール）。**置き場所は2通りあるが描くのは必ず1箇所**
-   * （2箇所に出すと、どちらのチップを押したかで挿入位置の基準が変わったように見える）。
-   *
-   * 中身は計算ノートと共用の UnitRail（components/ui/unit-rail.tsx）。この画面が足すのは
-   * 置き場所の余白と、右端の進数入力の入口だけ。
-   *
-   * 既定の置き場所はキーパッドの直上。数字 → 接頭語 → 単位 → 演算子という打鍵が画面の下半分で
-   * 完結し、1項ごとに親指を画面上部のレールまで往復させずに済む。
+   * **Webではフォーカスを条件に入れない。** あちらは式をタップするだけで隠しTextInputへ
+   * フォーカスが移るので、低い端末で式に触るたびに行が出入りしてしまう。
    *
    * 進数入力中は行ごと出さない。FFのような生の桁を式として解析するので「使えない単位」の
    * 赤い警告や見当違いの候補が並ぶ。 */
-  const renderUnitRail = (atBottom: boolean) => {
-    if (baseInputMode !== null) return null;
-    return (
-      <UnitRail
-        bottomGap={atBottom ? layout.keyRowGap - 2 : undefined}
-        language={language}
-        onApply={applyUnitCandidate}
-        onOpenSearch={() => openUnitPicker("insert")}
-        state={unitRail}
-        trailing={
-          /* 進数入力の入口。横スクロールするレールの隣に置くので、使わない人には縦幅を増やさない。
-             式が空か10進の整数のときだけ押せる（途中式からは基数を読み替えようが無いため）。
-             単位まわりのボタン（primary色の角丸四角）と同じ見た目にすると「単位検索の仲間」に
-             見えてしまうため、進数チップ（DEC/BIN/OCT/HEX）と同じwarning系の丸ピルにして、
-             レールの一番右＝単位の導線の外側に置いている。 */
-          <Pressable
-            accessibilityLabel={copy.baseInput}
-            disabled={!canStartBaseInput}
-            onPress={toggleBaseInput}
-            style={({ pressed }) => [styles.baseEntryButton, !canStartBaseInput && styles.keyDisabled, pressed && styles.pressed]}
-          >
-            <Text style={styles.baseEntryText}>0x</Text>
-          </Pressable>
-        }
-      />
-    );
-  };
+  const showUnitRail = baseInputMode === null
+    && (layout.unitRailAlwaysVisible || keyboardTool === "units" || (Platform.OS !== "web" && isKeyboardInputActive));
 
   // 結果カードの基数チップ列（表示専用）。押しても入力欄は変わらず、大きい数値の読み方だけが変わる。
   // ハイライトは常に「いま表示している基数」を指す。入力中の基数は別のバーが持つので、
@@ -2186,10 +2151,34 @@ export default function CalculatorScreen() {
             </View>
           ) : null}
 
-          {/* OSのキーボードを出している間だけ、単位レールを入力欄の直下へ持ってくる（既定の
-              置き場所はキーパッドの直上）。軟キーボードが画面の下半分を覆うので、打った
-              `5mpa` の修正候補が下にあっても見えないため。 */}
-          {isRailNearInput ? renderUnitRail(false) : null}
+          {/* 単位の候補は**入力欄のすぐ下**に出す。候補は「いま打っている式のどこをどう変えるか」を
+              示すものなので、キーパッドの直上に置くと式から離れて何の候補か分かりにくい
+              （利用者からの指摘）。中身は計算ノートと共用の UnitRail で、この画面が足すのは
+              右端の進数入力の入口だけ。 */}
+          {showUnitRail ? (
+            <UnitRail
+              categoriesPlacement="below"
+              language={language}
+              onApply={applyUnitCandidate}
+              onOpenSearch={() => openUnitPicker("insert")}
+              state={unitRail}
+              trailing={
+                /* 進数入力の入口。横スクロールするレールの隣に置くので、使わない人には縦幅を増やさない。
+                   式が空か10進の整数のときだけ押せる（途中式からは基数を読み替えようが無いため）。
+                   単位まわりのボタン（primary色の角丸四角）と同じ見た目にすると「単位検索の仲間」に
+                   見えてしまうため、進数チップ（DEC/BIN/OCT/HEX）と同じwarning系の丸ピルにして、
+                   レールの一番右＝単位の導線の外側に置いている。 */
+                <Pressable
+                  accessibilityLabel={copy.baseInput}
+                  disabled={!canStartBaseInput}
+                  onPress={toggleBaseInput}
+                  style={({ pressed }) => [styles.baseEntryButton, !canStartBaseInput && styles.keyDisabled, pressed && styles.pressed]}
+                >
+                  <Text style={styles.baseEntryText}>0x</Text>
+                </Pressable>
+              }
+            />
+          ) : null}
 
         </View>
         {/* **結果の数字はスクロールの外に固定する。** `middle` は画面で唯一伸縮する場所なので、
@@ -2485,9 +2474,8 @@ export default function CalculatorScreen() {
             使えるが、べき乗まわりは桁以外を受け付けないモードなので無効にする（pressKey 側でも弾く）。
             数学ボタンもこの行に入れてある（単独の行にすると 360×640 の端末でキーパッド下段の
             「. 0 ⌫ =」が画面外へ押し出される。行を増やせるのは1行ぶんだけ）。 */}
-        {/* 式キーボード（計算ノートと共用）。ツール行 → 開いているパネル → キーパッド。単位レールは
-            「単位」パネルの中に入り、数字・接頭語・単位・演算子の打鍵が画面の下半分で完結する。
-            OSのキーボードを出している間だけレールは入力欄の直下へ移る（renderUnitRail の注記を参照）。 */}
+        {/* 式キーボード（計算ノートと共用）。開いているパネル → ツール行 → キーパッド。「単位」パネルに
+            入るのは接頭語キーだけで、単位の候補は入力欄の直下に出す（showUnitRail の注記を参照）。 */}
         <ExpressionKeyboard
           language={language}
           layout={layout}
@@ -2502,7 +2490,6 @@ export default function CalculatorScreen() {
           caretAtEnd={caretAtEnd}
           isKeyDisabled={isKeyDisabledForBaseInput}
           panelsDisabled={baseInputMode !== null}
-          unitPanel={isRailNearInput ? null : renderUnitRail(true)}
           constants={keyboardConstants}
           constantActions={constantActions}
           aboveKeypad={baseInputMode === 16 ? (
