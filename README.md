@@ -114,8 +114,8 @@ winget install --id Bitwarden.BWS --exact                                    # b
 # 設定後はターミナルを開き直す（ユーザー環境変数は既存セッションに反映されない）
 ```
 
-`pnpm dev` / `pnpm android` / `pnpm ios` / `pnpm release` は注入込みです。包んでいないコマンドは
-`pnpm bws` を前置してください（例: `pnpm bws pnpm release:build`）。`check` / `lint` / `test` は注入しません。
+`pnpm dev` / `pnpm android` / `pnpm ios` / `pnpm release`（`pnpm release build` など）/ `pnpm release:build` / `pnpm release:upload` は注入込みです。包んでいないコマンドは
+`pnpm bws` を前置してください（例: `pnpm bws node scripts/push-play-listing.mjs`）。注入込みのコマンドに重ねて前置すると、内側がトークンを受け取れず失敗します。`check` / `lint` / `test` は注入しません。
 
 いずれの変数も未設定のままローカル動作を確認できます（購入まわりはRevenueCatのSDKキーが無いと無効化され、広告はGoogleのテストIDにフォールバックします）。
 

@@ -4,6 +4,11 @@
 各PRは `## [Unreleased]` に1行足す。リリース時にその塊を `## [x.y.z] - YYYY-MM-DD` に改名し、同じコミットに `vx.y.z` の注釈付きタグを打つ。
 Play の「このバージョンの新機能」はここから写す。
 
+## [Unreleased]
+
+### 内部
+- `pnpm release:build` も Bitwarden から値を注入するようにし、`release.mjs build` は RevenueCat・AdMob の値が無ければ止まるようにした（`.env` を使わない運用で、素の `node` から叩くと課金が無効・広告がテストIDの AAB がエラー無しでできていた）。`release.mjs` のサービスアカウント鍵は Bitwarden が注入する `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` も読む
+
 ## [1.9.0] - 2026-12-22
 
 ### 変更
