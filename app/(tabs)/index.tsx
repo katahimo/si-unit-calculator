@@ -2157,7 +2157,6 @@ export default function CalculatorScreen() {
               右端の進数入力の入口だけ。 */}
           {showUnitRail ? (
             <UnitRail
-              categoriesPlacement="below"
               language={language}
               onApply={applyUnitCandidate}
               onOpenSearch={() => openUnitPicker("insert")}

@@ -87,8 +87,6 @@ type Props = {
   isKeyDisabled?: (key: string) => boolean;
   /** パネル（べき乗・関数・記号・英字・接頭語）を丸ごと使えなくする（進数入力モード中）。 */
   panelsDisabled?: boolean;
-  /** 「単位」パネルの接頭語行の下に出す中身（ノートの単位レール。電卓は入力欄の直下に出すので渡さない）。 */
-  unitPanel?: ReactNode;
   /**
    * 「定数」パネルに π・e の後ろへ並べる名前。電卓は保存済みの定数と直近の計算結果（a1…）、
    * ノートはその手順から参照できる記号。**渡さなければ数学定数だけ**が出る。
@@ -145,7 +143,7 @@ const TOOLS: readonly { id: KeyboardTool; label: string }[] = [
  */
 export const ExpressionKeyboard = memo(function ExpressionKeyboard({
   language, layout, tool, onToolChange, onKey, onInsert, onPrefix, activePrefix = null, onMoveCaret, caretAtStart = false, caretAtEnd = false,
-  isKeyDisabled, panelsDisabled = false, unitPanel, constants, constantActions, aboveKeypad, isOsKeyboardActive = false, onToggleOsKeyboard, style,
+  isKeyDisabled, panelsDisabled = false, constants, constantActions, aboveKeypad, isOsKeyboardActive = false, onToggleOsKeyboard, style,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors, layout), [colors, layout]);
@@ -166,7 +164,7 @@ export const ExpressionKeyboard = memo(function ExpressionKeyboard({
   // **コンポーネントではなく描画関数にすること。** コンポーネントとして書くとレンダーのたびに
   // 新しい型になり、親が再レンダーするたびに React がパネルをアンマウントして作り直す。
   // 低い端末の横スクロールのパネルでは、1文字打つたびにスクロール位置が先頭へ戻る
-  // （この部品は memo してあるが、親は毎レンダー新しい unitPanel を渡すので打鍵ごとに
+  // （この部品は memo してあるが、キャレットの端の判定や接頭語の点灯が変わる打鍵では
   // 再レンダーされる）。CodeRabbitが#72で検出。
   const panelRows = (children: ReactNode) =>
     scrollPanels ? (
@@ -349,7 +347,6 @@ export const ExpressionKeyboard = memo(function ExpressionKeyboard({
             </Pressable>
           ))}
         </View>
-        {unitPanel ? <View style={styles.unitPanel}>{unitPanel}</View> : null}
       </View>
     );
   };
@@ -497,7 +494,6 @@ const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout) => St
   groupTabActive: { backgroundColor: colors.primaryFill },
   groupTabText: { color: colors.foreground, fontFamily: mono, fontSize: 15, fontWeight: "800" },
   groupTabTextActive: { color: colors.onPrimary },
-  unitPanel: {},
   keypad: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -KEY_CELL_PADDING },
   keyCell: { padding: KEY_CELL_PADDING, width: `${100 / EXPRESSION_KEY_COLUMNS}%` },
   key: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 12, borderWidth: 1, height: layout.keyHeight, justifyContent: "center" },

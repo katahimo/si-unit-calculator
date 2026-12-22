@@ -7,6 +7,7 @@ import { useColors } from "@/hooks/use-colors";
 import { type UnitRailState } from "@/hooks/use-unit-rail";
 import { useGlobalSettings } from "@/lib/global-settings";
 import { localizedText, type AppLanguage } from "@/lib/i18n";
+import { keepFieldFocusProps } from "@/lib/keep-field-focus";
 import { type UnitSuggestion } from "@/lib/unit-input";
 
 const mono = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });
@@ -56,17 +57,15 @@ type Props = {
   onOpenSearch?: () => void;
   /** レールの右端に置く追加のボタン（電卓の進数入力の入口）。 */
   trailing?: ReactNode;
-  /**
-   * カテゴリ一覧を開く向き。**レールを固定している側と反対へ開く**——入力欄の直下（電卓）では下、
-   * キーパッドの直上（計算ノート）では上。逆にすると、開閉のたびに押したチップ自身が動く。
-   */
-  categoriesPlacement?: "above" | "below";
   style?: StyleProp<ViewStyle>;
 };
 
 /**
- * 電卓と計算ノートが共用する単位パレット。カテゴリ一覧（開いているときだけ。上下どちらに
- * 出すかは categoriesPlacement）と、「今のカテゴリ＋押したときに起きること」の2段チップ＋単位の候補レール。
+ * 電卓と計算ノートが共用する単位パレット。「今のカテゴリ＋押したときに起きること」の2段チップ＋
+ * 単位の候補レールと、その下のカテゴリ一覧（開いているときだけ）。
+ *
+ * **置き場所はどの画面でも編集中の入力欄のすぐ下。** カテゴリ一覧は必ずレールの下へ開く
+ * （上へ開くと、開閉のたびに押したチップ自身が動く）。
  *
  * 【なぜこの形か】Androidでは式の入力欄をタップしてもOSのキーボードが上がらないことがあり、
  * 単位を「打って探す」経路が当てにできない。カテゴリ → 単位の2タップで必ず入れられるこの行に
@@ -78,7 +77,7 @@ type Props = {
  * 候補の出し方は hooks/use-unit-rail.ts、判断は lib/unit-input.ts の純関数に寄せてあるので、
  * 片方の画面にだけ入る改良が生まれない。
  */
-export const UnitRail = memo(function UnitRail({ categoriesPlacement = "above", language, onApply, onOpenSearch, state, style, trailing }: Props) {
+export const UnitRail = memo(function UnitRail({ language, onApply, onOpenSearch, state, style, trailing }: Props) {
   const colors = useColors();
   const { unitGroupLabel } = useGlobalSettings();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -129,8 +128,7 @@ export const UnitRail = memo(function UnitRail({ categoriesPlacement = "above", 
   ) : null;
 
   return (
-    <View style={[styles.root, style]}>
-      {categoriesPlacement === "above" ? categoryRow : null}
+    <View style={[styles.root, style]} {...keepFieldFocusProps}>
       <View style={styles.hintRow}>
         {/* レール先頭のカテゴリチップ。上段は今のカテゴリ、下段は押したときに起きること
             （修正・単位付け・差し替えの区別。カテゴリを選んでも変わらない）。2つを1枚にまとめたのは、
@@ -174,7 +172,7 @@ export const UnitRail = memo(function UnitRail({ categoriesPlacement = "above", 
         )}
         {trailing}
       </View>
-      {categoriesPlacement === "below" ? categoryRow : null}
+      {categoryRow}
     </View>
   );
 });

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NotebookKeypad } from "@/components/notebooks/notebook-keypad";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { LatexView } from "@/components/ui/latex-view";
+import { UnitRail } from "@/components/ui/unit-rail";
 import { type ThemeColorPalette } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
 import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
@@ -248,6 +249,8 @@ export function NotebookEditorSheet({
   const scrollRef = useRef<ScrollView | null>(null);
   const scrollOffsetRef = useRef(0);
   const scrollViewportHeightRef = useRef(0);
+  // 編集中の欄の下に出す単位レールの高さ（カテゴリ一覧を開くと増える）。
+  const railHeightRef = useRef(0);
   // 各フィールドの現在のキャレット/選択範囲（onSelectionChangeで更新）。ボタンをタップしたとき
   // 末尾ではなく、この位置に文字を挿し込むために使う。レールがフォーカスと連動しなくなった分、
   // フォーカスが外れた状態でボタンを押しても直前のキャレット位置へ正しく挿入できる必要がある
@@ -284,8 +287,10 @@ export function NotebookEditorSheet({
         const viewport = scrollViewportHeightRef.current;
         if (!viewport) return;
         const margin = 12;
-        if (y + height + margin > viewport) {
-          scrollView.scrollTo({ y: scrollOffsetRef.current + y + height + margin - viewport, animated: true });
+        // 欄の下に付く単位レールまで含めて見えるようにする。両方は入らない高さなら欄の方を残す。
+        const bottom = y + height + railHeightRef.current + margin;
+        if (bottom > viewport) {
+          scrollView.scrollTo({ y: scrollOffsetRef.current + Math.min(bottom - viewport, y), animated: true });
         } else if (y < 0) {
           scrollView.scrollTo({ y: scrollOffsetRef.current + y - margin, animated: true });
         }
@@ -640,6 +645,19 @@ export function NotebookEditorSheet({
     setPrefixEntry(null);
   };
 
+  /** 編集中の欄のすぐ下に出す単位の候補。**1欄だけ**に出す（全部の欄に並べると行が増えすぎる）。 */
+  const fieldUnitRail = activeField ? (
+    <View
+      onLayout={(event) => {
+        railHeightRef.current = event.nativeEvent.layout.height;
+        ensureActiveFieldVisible(activeRailKey);
+      }}
+      style={styles.fieldUnitRail}
+    >
+      <UnitRail language={language} onApply={applyRailUnit} state={unitRail} />
+    </View>
+  ) : null;
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={closeNotebookEditor}>
       {/* **Modal は Android の adjustResize が効くウィンドウの外に出る**ので、キーボードが
@@ -810,6 +828,7 @@ export function NotebookEditorSheet({
                     />
                     <Pressable onPress={() => setNotebookLocalConstants((current) => current.filter((entry) => entry.id !== item.id))}><Text style={styles.removeStepText}>{copy.removeRow}</Text></Pressable>
                   </View>
+                  {activeRailKey === railKey ? fieldUnitRail : null}
                   {/* 有効数字に数えるかの切り替え。**`exactEdited` を必ず一緒に立てる**——これが
                       無いと applyPresetExactConstants が次の読み込みでシードの印を貼り直し、
                       プリセットで消した印が復活する（lib/calculator-store.tsx の該当コメント）。 */}
@@ -859,6 +878,7 @@ export function NotebookEditorSheet({
                   />
                   <Pressable onPress={() => setNotebookSteps((current) => current.filter((entry) => entry.id !== step.id))}><Text style={styles.removeStepText}>{copy.removeRow}</Text></Pressable>
                 </View>
+                {activeRailKey === railKey ? fieldUnitRail : null}
                 <Text style={styles.fieldSubLabel}>{copy.resultTitleLabel}</Text>
                 <TextInput value={step.title} onChangeText={(text) => updateStep(step.id, { title: text })} onFocus={focusPlainField} placeholder={copy.resultTitlePlaceholder} placeholderTextColor={colors.placeholder} style={[styles.stepInput, styles.stepFieldBelow]} />
                 <TextInput value={step.targetUnit} onChangeText={(text) => updateStep(step.id, { targetUnit: text })} onFocus={focusPlainField} placeholder={copy.outputUnitLabel} placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} style={[styles.stepInput, styles.stepFieldBelow]} />
@@ -872,7 +892,7 @@ export function NotebookEditorSheet({
           </ScrollView>
 
           {/* 「名前＝式」欄を編集している間だけ、シートの下端にキーパッドを出す。中身は電卓と同じ
-              ExpressionKeyboard ＋ UnitRail で、上段に編集中の欄名と「閉じる」が付く。 */}
+              ExpressionKeyboard で、上段に編集中の欄名と「閉じる」が付く。単位の候補は欄の直下。 */}
           {activeField ? (
             <NotebookKeypad
               language={language}
@@ -881,11 +901,10 @@ export function NotebookEditorSheet({
               isOsKeyboardActive={osKeyboardKey === activeField.key}
               labels={{ dismiss: copy.keypadDismiss }}
               symbols={activeField.symbols}
-              unitRail={unitRail}
+              activePrefix={unitRail.activePrefix}
               onKey={handleKeypadKey}
               onInsert={insertIntoActiveField}
               onPrefix={handleKeypadPrefix}
-              onApplyUnit={applyRailUnit}
               onMoveCaret={handleKeypadMoveCaret}
               onToggleOsKeyboard={toggleOsKeyboard}
               onDismiss={dismissKeypad}
@@ -927,6 +946,7 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   // 文字幅で止まり、行の余白をタップしても何も起きない**（実機で「左の薄い文字を押すとやっと
   // キーボードが出た」と報告された）。欄そのものも下線だけでは入力欄と分からないので枠付きの箱にする。
   stepHeaderInput: { flex: 1 },
+  fieldUnitRail: { paddingTop: 7 },
   stepFieldBelow: { marginTop: 6 }, addStepButton: { alignItems: "center", borderColor: colors.primaryBorder, borderRadius: 11, borderStyle: "dashed", borderWidth: 1, marginTop: 10, paddingVertical: 11 }, addStepText: { color: colors.primary, fontSize: 13, fontWeight: "800" },
   latexPreview: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 10, borderWidth: 1, marginTop: 8, padding: 10 },
   formulaExplanationInput: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 10, borderWidth: 1, color: colors.foreground, flex: 1, fontSize: 14, lineHeight: 19, minHeight: 42, paddingHorizontal: 12, paddingVertical: 6, textAlignVertical: "top" },

@@ -274,7 +274,6 @@ export function ConstantEditorSheet({ visible, language, locale, unitSystem, res
     }
   };
 
-  const rail = <UnitRail language={language} onApply={applyRailUnit} state={unitRail} />;
   const keyboardConstants = useMemo(() => otherConstants.map((item) => ({ symbol: item.symbol, hint: item.expression })), [otherConstants]);
   const previewText = draft.quantity ? formatQuantity(draft.quantity, undefined, locale, resultDigits) : "";
 
@@ -332,6 +331,7 @@ export function ConstantEditorSheet({ visible, language, locale, unitSystem, res
               autoCorrect={false}
               style={styles.input}
             />
+            {osKeyboardField === "symbol" ? null : <UnitRail language={language} onApply={applyRailUnit} state={unitRail} style={styles.unitRail} />}
             {previewText ? (
               <Text style={styles.preview}>= {previewText}</Text>
             ) : null}
@@ -354,7 +354,6 @@ export function ConstantEditorSheet({ visible, language, locale, unitSystem, res
               onPrefix={handlePrefix}
               activePrefix={unitRail.activePrefix}
               onMoveCaret={handleMoveCaret}
-              unitPanel={rail}
               constants={keyboardConstants}
               isOsKeyboardActive={osKeyboardField === "expression"}
               onToggleOsKeyboard={Platform.OS === "web" ? undefined : toggleOsKeyboard}
@@ -399,6 +398,7 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   // **枠と高さで「押せる場所」を見せること。** 下線だけの欄は入力欄に見えず、当たり判定も狭い
   // （計算ノートの手順の式欄で実際に「どこを押せばいいか分からない」と報告された）。
   input: { backgroundColor: colors.background, borderColor: colors.border, borderRadius: 12, borderWidth: 1, color: colors.foreground, fontFamily: mono, fontSize: 16, minHeight: 46, paddingHorizontal: 13 },
+  unitRail: { marginTop: 7 },
   preview: { color: colors.primary, fontFamily: mono, fontSize: 14, fontWeight: "700", marginTop: 9 },
   error: { color: colors.error, fontSize: 12, lineHeight: 18, marginTop: 9 },
   saveButton: { alignItems: "center", backgroundColor: colors.primaryFill, borderRadius: 13, justifyContent: "center", marginBottom: 10, marginTop: 14, minHeight: 46 },

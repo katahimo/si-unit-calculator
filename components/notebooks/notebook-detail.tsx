@@ -6,6 +6,7 @@ import { NotebookKeypad } from "@/components/notebooks/notebook-keypad";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { LatexView } from "@/components/ui/latex-view";
+import { UnitRail } from "@/components/ui/unit-rail";
 import { type ThemeColorPalette } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
 import { useUnitRail } from "@/hooks/use-unit-rail";
@@ -214,7 +215,7 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
   // 【なぜ値欄は OS のキーボードを出さないか】値欄の入力手段が OS のキーボードだけだと、それが
   // 上がらない端末（Android 実機で報告。電卓の隠し TextInput と同じ現象で原因は未特定）では
   // ノートの値を**一切**変えられない。数字・演算子は下端のアプリ内キーパッド（NotebookKeypad）、
-  // 単位・定数記号は欄の直下のチップで打てるので、OS のキーボードは英字が要るときだけ
+  // 単位は欄の直下のレール、定数記号はキーパッドの「定数」パネルで打てるので、OS のキーボードは英字が要るときだけ
   // キーパッド上段のキーボードキーで出す（電卓の #67 と同じ「要求したときだけ」の設計）。
   // この state は「どの欄に OS のキーボードを出しているか」。null なら全欄 showSoftInputOnFocus=false。
   const [osKeyboardKey, setOsKeyboardKey] = useState<string | null>(null);
@@ -227,6 +228,8 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
   const scrollRef = useRef<ScrollView | null>(null);
   const scrollOffsetRef = useRef(0);
   const scrollViewportHeightRef = useRef(0);
+  // 編集中の欄の下に出す単位レールの高さ（カテゴリ一覧を開くと増える）。
+  const railHeightRef = useRef(0);
   // ノート名からノートを切り替えようとしたとき、未保存の値があれば確認を挟む。
   // 切り替えでnotebook propが変わると下のレンダー中の同期がeditableConstants/editableStepsを
   // 作り直すので、確認なしだと編集途中の値が黙って消える（保存バーは出ているが、ノート名は
@@ -297,8 +300,10 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
         const viewport = scrollViewportHeightRef.current;
         if (!viewport) return;
         const margin = 12;
-        if (y + height + margin > viewport) {
-          scrollView.scrollTo({ y: scrollOffsetRef.current + y + height + margin - viewport, animated: true });
+        // 欄の下に付く単位レールまで含めて見えるようにする。両方は入らない高さなら欄の方を残す。
+        const bottom = y + height + railHeightRef.current + margin;
+        if (bottom > viewport) {
+          scrollView.scrollTo({ y: scrollOffsetRef.current + Math.min(bottom - viewport, y), animated: true });
         } else if (y < 0) {
           scrollView.scrollTo({ y: scrollOffsetRef.current + y - margin, animated: true });
         }
@@ -592,6 +597,19 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
   // 「戻る」ラベルへフォールバックする（呼び出し側のcategoryLabel()は常に非空を返す）。
   const backLabel = categoryLabel || copy.back;
 
+  /** 編集中の欄のすぐ下に出す単位の候補。**1欄だけ**に出す（全部の欄に並べると行が増えすぎる）。 */
+  const fieldUnitRail = activeField ? (
+    <View
+      onLayout={(event) => {
+        railHeightRef.current = event.nativeEvent.layout.height;
+        ensureActiveFieldVisible(activeRailKey);
+      }}
+      style={styles.fieldUnitRail}
+    >
+      <UnitRail language={language} onApply={applyRailUnit} state={unitRail} />
+    </View>
+  ) : null;
+
   return (
     <View style={styles.root}>
       <View style={styles.stickyHeader}>
@@ -700,6 +718,7 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
                     autoCorrect={false}
                     style={[styles.inputField, errors[item.id] && styles.inputFieldError]}
                   />
+                  {activeRailKey === railKey ? fieldUnitRail : null}
                   {/* 印が付いている定数にだけラベルを出す。付いていない定数にも出すと、
                       定数の数だけ意味の無い行が積まれる（切り替えは編集シート側）。 */}
                   {item.exact ? <Text style={styles.exactBadgeText}>{copy.notMeasured}</Text> : null}
@@ -764,6 +783,7 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
                     autoCorrect={false}
                     style={styles.resultExpressionInput}
                   />
+                  {activeRailKey === stepRailKey ? fieldUnitRail : null}
                   <View style={styles.resultHeader}>
                     <View style={styles.resultHeaderMain}>
                       <Text style={styles.resultTitle}>{stepDisplayTitle(result.step.title, result.step.expression)}</Text>
@@ -839,11 +859,10 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
           isOsKeyboardActive={osKeyboardKey === activeField.key}
           labels={{ dismiss: copy.keypadDismiss }}
           symbols={activeField.symbols}
-          unitRail={unitRail}
+          activePrefix={unitRail.activePrefix}
           onKey={handleKeypadKey}
           onInsert={handleKeypadInsert}
           onPrefix={handleKeypadPrefix}
-          onApplyUnit={applyRailUnit}
           onMoveCaret={handleKeypadMoveCaret}
           onToggleOsKeyboard={toggleOsKeyboard}
           onDismiss={dismissKeypad}
@@ -922,6 +941,7 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   resultWarning: { color: colors.warning, fontSize: 11, lineHeight: 15, marginTop: 4 },
   resultReferenceHint: { color: colors.muted, fontSize: 10, marginTop: 5 },
   unitRail: { gap: 6, paddingTop: 9 },
+  fieldUnitRail: { paddingBottom: 8 },
   unitChip: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 8, borderWidth: 1, paddingHorizontal: 9, paddingVertical: 5 },
   unitChipActive: { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill },
   unitChipText: { color: colors.primary, fontFamily: mono, fontSize: 11, fontWeight: "800" },
