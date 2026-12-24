@@ -20,6 +20,9 @@ export const themeColors: {
   error: { light: string; dark: string };
   errorSurface: { light: string; dark: string };
   errorBorder: { light: string; dark: string };
+  caret: { light: string; dark: string };
+  caretSurface: { light: string; dark: string };
+  caretBorder: { light: string; dark: string };
   onPrimary: { light: string; dark: string };
   overlay: { light: string; dark: string };
 };

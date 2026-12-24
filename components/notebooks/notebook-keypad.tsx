@@ -44,7 +44,7 @@ type Props = {
 
 /**
  * 計算ノート詳細の値欄に付くキーパッド。中身は電卓と同じ ExpressionKeyboard と UnitRail で、
- * ここが足すのは上段（編集中の欄名・閉じる）だけ。
+ * ここが足すのはカーソル行の両端（編集中の欄名・閉じる）だけ。
  *
  * 【なぜ単位レールをキーパッドの中に出すか】以前は各欄の直下に「定数」レールと単位チップ列を
  * 出していたが、欄ごとに2行ずつ場所を取るうえ、数字はキーパッド・記号と単位は欄の下、と親指が
@@ -62,19 +62,22 @@ export const NotebookKeypad = memo(function NotebookKeypad({ language, layout, f
   const keyboardConstants = useMemo(() => symbols.map((symbol) => ({ symbol })), [symbols]);
 
   const rail = <UnitRail language={language} onApply={onApplyUnit} state={unitRail} />;
+  const fieldLabelText = <Text numberOfLines={1} style={styles.fieldLabel}>{fieldLabel}</Text>;
+  const dismissButton = (
+    <Pressable accessibilityLabel={labels.dismiss} accessibilityRole="button" hitSlop={4} onPress={onDismiss} style={({ pressed }) => [styles.topBarButton, pressed && styles.pressed]}>
+      <IconSymbol name="xmark" size={16} color={colors.primary} />
+    </Pressable>
+  );
 
   return (
     <View style={styles.root} {...keepFieldFocusProps}>
-      <View style={styles.topBar}>
-        <Text numberOfLines={1} style={styles.fieldLabel}>{fieldLabel}</Text>
-        <Pressable accessibilityLabel={labels.dismiss} accessibilityRole="button" hitSlop={4} onPress={onDismiss} style={({ pressed }) => [styles.topBarButton, pressed && styles.pressed]}>
-          <IconSymbol name="chevron.down" size={18} color={colors.primary} />
-        </Pressable>
-      </View>
       {isOsKeyboardActive ? (
         // OS のキーボードを出している間はキーの並びを畳む（キーボードの直上にキーまで積むと本文が
         // ほとんど残らない）。単位レールだけはキーボードの直上に残す。
-        rail
+        <>
+          <View style={styles.topBar}>{fieldLabelText}{dismissButton}</View>
+          {rail}
+        </>
       ) : (
         <ExpressionKeyboard
           language={language}
@@ -86,6 +89,8 @@ export const NotebookKeypad = memo(function NotebookKeypad({ language, layout, f
           onPrefix={onPrefix}
           activePrefix={unitRail.activePrefix}
           onMoveCaret={onMoveCaret}
+          caretRowLeading={fieldLabelText}
+          caretRowTrailing={dismissButton}
           unitPanel={rail}
           // 「定数」パネルに、この手順から参照できる記号（ローカル定数と先行手順の結果）を出す。
           constants={keyboardConstants}

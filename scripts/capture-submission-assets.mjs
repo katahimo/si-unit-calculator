@@ -90,7 +90,7 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // 画面から拾う文言。**すべてアプリのCOPYからそのまま写したもの**で、ここで訳し直さないこと
 // （lib/global-settings.tsx の calculator（=アプリ名 UnitCalc・全言語共通） / notebook / constants / settings / language / expression /
-// result、app/(tabs)/index.tsx の compareUnits / decimalForm / exactForm / samples、
+// result、app/(tabs)/index.tsx の decimalForm / exactForm / samples、
 // app/(tabs)/constants.tsx の notebookSearch、app/(tabs)/pro.tsx の previewNote）。
 // electricCategory は lib/sample-calculations.ts の "electric" カテゴリのラベル。旧 "exam" タブは
 // 2026-09-21 にここへ統合したので、**資格・試験の名前が入るのはそれが本当に電気の試験である言語だけ**
@@ -102,8 +102,7 @@ const LABELS = {
     result: "Result",
     // 入力欄の右の確定ボタン（2026-09-22に `=` からアイコンへ変えたので、ラベルは
     // `copy.saveCalculation`。カードの見出し `result` とは別物）。
-    submit: "Save calculation",
-    compareUnits: "Compare units",
+    submit: "Equals",
     decimalForm: "Decimal",
     exactForm: "Exact",
     scientificForm: "Scientific notation",
@@ -121,8 +120,7 @@ const LABELS = {
   ja: {
     expression: "式",
     result: "結果",
-    submit: "計算を保存",
-    compareUnits: "単位を比較",
+    submit: "計算",
     decimalForm: "小数",
     exactForm: "分数・π",
     scientificForm: "科学表記",
@@ -139,8 +137,7 @@ const LABELS = {
   es: {
     expression: "Expresión",
     result: "Resultado",
-    submit: "Guardar el cálculo",
-    compareUnits: "Comparar unidades",
+    submit: "Calcular",
     decimalForm: "Decimal",
     exactForm: "Exacto",
     scientificForm: "Notación científica",
@@ -157,8 +154,7 @@ const LABELS = {
   "pt-BR": {
     expression: "Expressão",
     result: "Resultado",
-    submit: "Salvar o cálculo",
-    compareUnits: "Comparar unidades",
+    submit: "Calcular",
     decimalForm: "Decimal",
     exactForm: "Exato",
     scientificForm: "Notação científica",
@@ -175,8 +171,7 @@ const LABELS = {
   de: {
     expression: "Ausdruck",
     result: "Ergebnis",
-    submit: "Berechnung speichern",
-    compareUnits: "Einheiten vergleichen",
+    submit: "Berechnen",
     decimalForm: "Dezimal",
     exactForm: "Exakt",
     scientificForm: "Wissenschaftliche Notation",
@@ -193,8 +188,7 @@ const LABELS = {
   fr: {
     expression: "Expression",
     result: "Résultat",
-    submit: "Enregistrer le calcul",
-    compareUnits: "Comparer les unités",
+    submit: "Calculer",
     decimalForm: "Décimal",
     exactForm: "Exact",
     scientificForm: "Notation scientifique",
@@ -260,7 +254,7 @@ async function typeExpression(page, lang, text) {
 }
 
 async function submitExpression(page, lang) {
-  await page.getByLabel(LABELS[lang].submit).first().click();
+  await page.getByLabel(LABELS[lang].submit, { exact: true }).first().click();
   await sleep(700);
 }
 
@@ -280,14 +274,6 @@ async function hideWebOnlyNotice(page, lang) {
     }
   }, LABELS[lang].webOnlyNotes);
   await sleep(150);
-}
-
-// 結果カードは上部のスクロール領域に入っていて、下はキーパッドが固定で覆っている。
-// 比較表のように背の高いカードは、少しスクロールしないと最終行が切れて見える。
-async function scrollCardArea(page, dy) {
-  await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height * 0.3);
-  await page.mouse.wheel(0, dy);
-  await sleep(500);
 }
 
 async function shoot(page, lang, name) {
@@ -331,18 +317,6 @@ const SHOTS = [
       await typeExpression(page, lang, "100km / 2h");
       await submitExpression(page, lang);
       await blurInputs(page);
-    },
-  },
-  {
-    name: "03-compare-units",
-    run: async (page, lang) => {
-      await openTab(page, LABELS[lang].tabs.calculator);
-      await typeExpression(page, lang, "100km / 2h");
-      await submitExpression(page, lang);
-      await blurInputs(page);
-      await page.getByLabel(LABELS[lang].compareUnits).first().click();
-      await sleep(600);
-      await scrollCardArea(page, 110);
     },
   },
   {

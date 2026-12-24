@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as Clipboard from "expo-clipboard";
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 
+import { CaretTextInput } from "@/components/ui/caret-text-input";
 import { NotebookKeypad } from "@/components/notebooks/notebook-keypad";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconSymbol } from "@/components/ui/icon-symbol";
@@ -680,7 +681,7 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
               const isRailForced = forcedSelection?.key === railKey;
               return (
                 <View key={item.id} style={styles.inputRow}>
-                  <TextInput
+                  <CaretTextInput
                     ref={(node) => { inputRefs.current[railKey] = node; }}
                     showSoftInputOnFocus={osKeyboardKey === railKey}
                     placeholder={copy.constantPlaceholder}
@@ -735,7 +736,7 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
               const stepRailKey = stepFieldKey(result.step.id);
               return (
                 <View key={result.step.id} style={[styles.resultCard, isFinalStep && result.quantity ? styles.resultCardFinal : null]}>
-                  <TextInput
+                  <CaretTextInput
                     ref={(node) => { inputRefs.current[stepRailKey] = node; }}
                     showSoftInputOnFocus={osKeyboardKey === stepRailKey}
                     placeholder={copy.stepPlaceholder}

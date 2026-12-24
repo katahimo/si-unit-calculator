@@ -558,7 +558,7 @@ function scanSignificantDigits(expression: string, options: InferOptions): ScanR
     }
 
     // 識別子（定数名・関数名・裸の単位）は**丸ごと**読み飛ばす。1文字ずつ進めると
-    // `atan2` の 2・履歴参照の `a1`・手順参照の `s1` の末尾の数字が数値リテラルとして
+    // `atan2` の 2・行の参照の `#1`・手順参照の `s1` の末尾の数字が数値リテラルとして
     // 数えられ、**有効数字が黙って1桁に落ちる**（エラーにならないので気付けない）。
     // 定数の値そのものの桁数は数えない（保存された値の精度は利用者が意図した桁とは限らない）。
     const identifierMatch = IDENTIFIER_PATTERN.exec(source.slice(index));

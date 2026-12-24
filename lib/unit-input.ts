@@ -7,6 +7,7 @@ import {
   getRegionalUnits,
   IDENTIFIER_BODY_CHAR_CLASS,
   IDENTIFIER_START_CHAR_CLASS,
+  LINE_REFERENCE_PATTERN,
   isUnitStart,
   parseUnit,
   UNIT_GROUPS,
@@ -162,6 +163,13 @@ export function analyzeExpression(input: string, identifiers: string[] = []): Ex
       // 単独の "." のように数値として成立しない断片。無限ループを避けるため1文字だけ進めて演算子扱いにする。
       index += 1;
       segments.push({ text: input.slice(start, index), kind: "operator", start, end: index });
+      continue;
+    }
+
+    const lineReference = LINE_REFERENCE_PATTERN.exec(input.slice(index))?.[0];
+    if (lineReference) {
+      index += lineReference.length;
+      segments.push({ text: lineReference, kind: knownIdentifiers.has(lineReference) ? "identifier" : "unknown-identifier", start, end: index });
       continue;
     }
 
@@ -772,7 +780,7 @@ export function getUnitInputHint(
 
   const target = segmentAtCaret(analysis.segments, caret);
 
-  // 未定義の定数・関数参照（例: 履歴がまだ無い状態の a1）は「間違った単位」ではないため、
+  // 未定義の定数・関数参照（例: 履歴がまだ無い状態の #1）は「間違った単位」ではないため、
   // 単位の修正候補には含めない。キャレットが解釈できない単位の上にあればそれを優先し、
   // なければ式全体で最後に見つかった間違いを案内する（計算がまだできない状態を隠さないため）。
   const unresolvedUnits = analysis.unresolved.filter((segment) => segment.kind === "unknown-unit");

@@ -14,7 +14,7 @@ describe("定数バックアップ", () => {
   it("不正な形式と重複した定数記号を拒否する", () => {
     expect(() => parseConstantsBackup("not json", "ja")).toThrow("JSON形式");
     expect(() => parseConstantsBackup(JSON.stringify({ format: "si-unit-calculator.constants", version: 1, constants: [{ symbol: "W", expression: "3cm", createdAt: "now" }, { symbol: "W", expression: "4cm", createdAt: "now" }] }), "ja")).toThrow("重複");
-    expect(() => parseConstantsBackup(JSON.stringify({ format: "si-unit-calculator.constants", version: 1, constants: [{ symbol: "a1", expression: "3cm", createdAt: "now" }] }), "ja")).toThrow("無効");
+    expect(() => parseConstantsBackup(JSON.stringify({ format: "si-unit-calculator.constants", version: 1, constants: [{ symbol: "#1", expression: "3cm", createdAt: "now" }] }), "ja")).toThrow("無効");
   });
 });
 

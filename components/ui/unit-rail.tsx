@@ -52,6 +52,8 @@ type Props = {
   state: UnitRailState;
   /** チップを押したとき。書き換える範囲は state.target（呼び出し側はそれを見て式を差し替える）。 */
   onApply: (symbol: string) => void;
+  /** 点灯させる単位（押した単位の今の記号）。 */
+  activeSymbol?: string;
   /** 綴りで探す入口。渡さなければ検索チップを出さない（シートを持たない画面向け）。 */
   onOpenSearch?: () => void;
   /** レールの右端に置く追加のボタン（電卓の進数入力の入口）。 */
@@ -78,7 +80,7 @@ type Props = {
  * 候補の出し方は hooks/use-unit-rail.ts、判断は lib/unit-input.ts の純関数に寄せてあるので、
  * 片方の画面にだけ入る改良が生まれない。
  */
-export const UnitRail = memo(function UnitRail({ categoriesPlacement = "above", language, onApply, onOpenSearch, state, style, trailing }: Props) {
+export const UnitRail = memo(function UnitRail({ activeSymbol, categoriesPlacement = "above", language, onApply, onOpenSearch, state, style, trailing }: Props) {
   const colors = useColors();
   const { unitGroupLabel } = useGlobalSettings();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -157,17 +159,20 @@ export const UnitRail = memo(function UnitRail({ categoriesPlacement = "above", 
             keyboardShouldPersistTaps="handled"
             showsHorizontalScrollIndicator={false}
           >
-            {state.candidates.map((suggestion) => (
+            {state.candidates.map((suggestion) => {
+              const isActive = suggestion.unit.symbol === activeSymbol;
+              return (
               <Pressable
                 accessibilityLabel={`${suggestion.unit.symbol} ${suggestionLabel(suggestion)}`}
                 key={`${suggestion.group.id}-${suggestion.unit.symbol}`}
                 onPress={() => onApply(suggestion.unit.symbol)}
-                style={({ pressed }) => [styles.unitChip, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.unitChip, isActive && styles.unitChipActive, pressed && styles.pressed]}
               >
-                <Text style={styles.unitChipSymbol}>{suggestion.unit.symbol}</Text>
-                <Text numberOfLines={1} style={styles.unitChipName}>{suggestionLabel(suggestion)}</Text>
+                <Text style={[styles.unitChipSymbol, isActive && styles.unitChipTextActive]}>{suggestion.unit.symbol}</Text>
+                <Text numberOfLines={1} style={[styles.unitChipName, isActive && styles.unitChipTextActive]}>{suggestionLabel(suggestion)}</Text>
               </Pressable>
-            ))}
+              );
+            })}
           </ScrollView>
         ) : (
           <Text style={styles.hintEmpty}>{copy.noCandidates}</Text>
@@ -200,6 +205,8 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   paletteToggleHint: { color: colors.muted, fontSize: 9, fontWeight: "700" },
   paletteToggleHintAlert: { color: colors.error },
   unitChip: { alignItems: "center", backgroundColor: colors.primarySurface, borderColor: colors.primaryBorder, borderRadius: 10, borderWidth: 1, minWidth: 46, paddingHorizontal: 9, paddingVertical: 4 },
+  unitChipActive: { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill },
+  unitChipTextActive: { color: colors.onPrimary },
   unitChipSymbol: { color: colors.primary, fontFamily: mono, fontSize: 13, fontWeight: "800" },
   unitChipName: { color: colors.muted, fontSize: 9, maxWidth: 92 },
   pressed: { opacity: 0.72, transform: [{ scale: 0.97 }] },

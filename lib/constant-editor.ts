@@ -39,9 +39,6 @@ export function evaluateConstantDraft(symbolInput: string, expressionInput: stri
   // 名前の形式だけは先に見る。ここを通さずに組み立てると `1x = 3cm` が「代入ではない式」として
   // 評価され、名前の誤りが「式の構文エラー」として説明されてしまう。
   if (!CONSTANT_SYMBOL_PATTERN.test(symbol)) return { ...empty, hasInvalidSymbol: true };
-  // 履歴の自動定数（a1・a2…）との衝突だけはここでは見ない。あれは保存済みの履歴の件数で決まる
-  // ストア側の都合で、この純関数には渡ってこない。保存時に upsertConstant が投げるメッセージを
-  // そのままシートのエラー欄へ出す（電卓で `a1 = 5` と打ったときと同じ経路・同じ文言）。
   try {
     const { quantity } = evaluateCalculatorInput(`${symbol} = ${expression}`, [...otherConstants]);
     return { symbol, expression, canSave: true, quantity, error: null, hasInvalidSymbol: false };

@@ -1,9 +1,11 @@
+import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { type ThemeColorPalette } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
+import { exportCalculationHistory } from "@/lib/calculation-export";
 import { presetSeedTexts, useCalculatorStore } from "@/lib/calculator-store";
 import { type ImportedConstant } from "@/lib/constants-backup";
 import { exportConstantsBackup, pickConstantsBackup } from "@/lib/constants-backup-file";
@@ -34,11 +36,13 @@ export function BackupCard() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { language, t } = useGlobalSettings();
   const { isPro } = usePro();
+  const router = useRouter();
   const {
     constants,
     clearConstants,
     customUnits,
     hasRestorableConstants,
+    history,
     importConstants,
     importNotebooks,
     notebooks,
@@ -48,6 +52,7 @@ export function BackupCard() {
 
   const [notebooksNotice, setNotebooksNotice] = useState("");
   const [constantsNotice, setConstantsNotice] = useState("");
+  const [historyNotice, setHistoryNotice] = useState("");
   const [pendingClearConstants, setPendingClearConstants] = useState(false);
   // 「置き換えインポート」「プリセットへの編集(override)を含むインポート」「自作単位の上書きを
   // 含むインポート」は、どれも取り込み前に確認ダイアログを1回だけ出す必要がある（複数該当する
@@ -165,6 +170,24 @@ export function BackupCard() {
     }
   };
 
+  // 電卓の行のCSV。電卓側の履歴シートを廃止したので、書き出しの入口はここだけ。
+  const handleExportHistory = async () => {
+    if (!isPro) {
+      router.push("/pro");
+      return;
+    }
+    if (!history.length) {
+      setHistoryNotice(t("backupHistoryEmpty"));
+      return;
+    }
+    try {
+      await exportCalculationHistory(history, language);
+      setHistoryNotice(t("backupHistoryDone"));
+    } catch (cause) {
+      setHistoryNotice(engineErrorMessage(cause));
+    }
+  };
+
   const handleClearConstants = async () => {
     try {
       await clearConstants();
@@ -217,6 +240,15 @@ export function BackupCard() {
           {hasRestorableConstants ? <Pressable onPress={() => void handleRestoreConstants()} style={({ pressed }) => [styles.restoreButton, pressed && styles.pressed]}><Text style={styles.restoreButtonText}>{t("backupConstantsRestore")}</Text></Pressable> : null}
         </View>
         {constantsNotice ? <Text style={styles.notice}>{constantsNotice}</Text> : null}
+      </View>
+
+      <View style={styles.cardDivided}>
+        <Text style={styles.label}>{t("backupHistoryTitle")}</Text>
+        <Text style={styles.description}>{t("backupHistoryHint")}</Text>
+        <View style={styles.actions}>
+          <Pressable onPress={() => void handleExportHistory()} style={({ pressed }) => [styles.button, pressed && styles.pressed]}><Text style={styles.buttonText}>{t("backupHistoryExport")}</Text></Pressable>
+        </View>
+        {historyNotice ? <Text style={styles.notice}>{historyNotice}</Text> : null}
       </View>
 
       <ConfirmDialog

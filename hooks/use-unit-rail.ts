@@ -5,6 +5,7 @@ import { getPresetUnitExamples, resolveUnitContext, suggestCompanionUnits, type 
 import {
   getPaletteUnitSuggestions,
   getPrefixedUnitSuggestions,
+  getSameDimensionUnitSuggestions,
   getUnitInputHint,
   getUnitSuggestions,
   resolveActivePrefix,
@@ -21,6 +22,10 @@ import { UNIT_GROUPS, type UnitGroup, type UnitSystem } from "@/lib/units";
 
 /** レールに並べる文脈依存の候補の上限。カテゴリを選んだときは絞らない（下の candidates の注記）。 */
 export const UNIT_RAIL_LIMIT = 8;
+/** 押した単位を替えるときは同じ次元の単位しか出ないので、多めに並べる。 */
+const PINNED_UNIT_LIMIT = 16;
+
+export type PinnedUnit = { start: number; end: number; text: string; canonical?: string; isUnknown: boolean };
 
 export type UnitRailOptions = {
   /** 今編集している式。ノートは「編集中の欄の式」（名前 `m=` の部分は含めない）。 */
@@ -35,6 +40,9 @@ export type UnitRailOptions = {
   recentUnits?: readonly string[];
   /** 未対応単位をタップして「ここを直す」と指定した範囲（電卓のみ）。 */
   fixSelection?: { start: number; end: number; text: string } | null;
+  /** 式の中の単位を押して「これを替える」と指定したもの（電卓のみ）。式のほかの場所に未対応の単位が
+   * 残っていても、押した単位の候補を出す。 */
+  pinnedUnit?: PinnedUnit | null;
   /** 接頭語キーで入れた1文字の記録。渡さなければ接頭語の補完は働かない。 */
   prefixEntry?: PrefixEntry | null;
   /** 評価エラーから読めた「この位置に必要な次元」（requiredUnitGroupFromError）。 */
@@ -85,6 +93,7 @@ export function useUnitRail(options: UnitRailOptions): UnitRailState {
     fixSelection = null,
     identifiers,
     isAdvancedMode = true,
+    pinnedUnit = null,
     prefixEntry = null,
     recentExamples,
     recentUnits,
@@ -138,6 +147,12 @@ export function useUnitRail(options: UnitRailOptions): UnitRailState {
   );
 
   const hint = useMemo<UnitInputHint>(() => {
+    if (pinnedUnit) {
+      const { canonical, end, isUnknown, start, text } = pinnedUnit;
+      return isUnknown
+        ? { kind: "fix", fragment: text, start, end, candidates: getUnitSuggestions(text, { system: unitSystem, limit: UNIT_RAIL_LIMIT, includeUnit }) }
+        : { kind: "replace", fragment: text, start, end, candidates: getSameDimensionUnitSuggestions(canonical ?? text, { system: unitSystem, limit: PINNED_UNIT_LIMIT, includeUnit }) };
+    }
     if (fixSelection) {
       return { kind: "fix", fragment: fixSelection.text, start: fixSelection.start, end: fixSelection.end, candidates: getUnitSuggestions(fixSelection.text, { system: unitSystem, limit: UNIT_RAIL_LIMIT, includeUnit }) };
     }
@@ -160,7 +175,7 @@ export function useUnitRail(options: UnitRailOptions): UnitRailState {
     // 文脈から同じ答えを出せる（requiredUnitGroupFromError の上位互換）。
     const contextRequiredGroup = unitContext?.operator === "additive" ? unitContext.leftGroupId : undefined;
     return getUnitInputHint(expression, { system: unitSystem, recentUnits: recentUnitList, identifiers: [...identifiers], includeUnit, limit: UNIT_RAIL_LIMIT, analysis, caret, requiredGroup: requiredGroup ?? contextRequiredGroup, companionCandidates });
-  }, [activePrefix, analysis, caret, companionCandidates, expression, expressionUnits, fixSelection, identifiers, includeUnit, prefixEntry, recentUnitList, requiredGroup, unitContext, unitSystem]);
+  }, [activePrefix, analysis, caret, companionCandidates, expression, expressionUnits, fixSelection, identifiers, includeUnit, pinnedUnit, prefixEntry, recentUnitList, requiredGroup, unitContext, unitSystem]);
 
   // 上級モードを切って選択中のカテゴリが一覧から消えると候補の並びに戻るので、**点灯・表示は
   // id ではなく解決後のグループを見る**（idだけ見ると実際の中身と食い違う）。

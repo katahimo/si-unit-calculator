@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { CaretTextInput } from "@/components/ui/caret-text-input";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NotebookKeypad } from "@/components/notebooks/notebook-keypad";
@@ -667,9 +668,9 @@ export function NotebookEditorSheet({
             }}
           >
             <Text style={styles.fieldLabel}>{copy.notebookTitleLabel}</Text>
-            <TextInput value={notebookTitle} onChangeText={setNotebookTitle} onFocus={focusPlainField} placeholder={copy.notebookTitlePlaceholder} placeholderTextColor={colors.placeholder} style={styles.input} />
+            <CaretTextInput value={notebookTitle} onChangeText={setNotebookTitle} onFocus={focusPlainField} placeholder={copy.notebookTitlePlaceholder} placeholderTextColor={colors.placeholder} style={styles.input} />
             <Text style={styles.fieldLabel}>{copy.notebookDescriptionLabel}</Text>
-            <TextInput value={notebookDescription} onChangeText={setNotebookDescription} onFocus={focusPlainField} placeholder={copy.notebookDescriptionPlaceholder} placeholderTextColor={colors.placeholder} style={styles.input} />
+            <CaretTextInput value={notebookDescription} onChangeText={setNotebookDescription} onFocus={focusPlainField} placeholder={copy.notebookDescriptionPlaceholder} placeholderTextColor={colors.placeholder} style={styles.input} />
 
             <Text style={styles.fieldLabel}>{copy.category}</Text>
             {/* カテゴリはチップを全部並べる形をやめ、折りたたんだ1行＋リストにした。
@@ -737,7 +738,7 @@ export function NotebookEditorSheet({
             ) : null}
             {showNewCategoryField ? (
               <View style={styles.inlineCategoryRow}>
-                <TextInput value={newCategoryName} onChangeText={setNewCategoryName} onFocus={focusPlainField} placeholder={copy.categoryName} placeholderTextColor={colors.placeholder} style={[styles.input, styles.inlineCategoryInput]} onSubmitEditing={() => void createCategoryInline()} returnKeyType="done" />
+                <CaretTextInput value={newCategoryName} onChangeText={setNewCategoryName} onFocus={focusPlainField} placeholder={copy.categoryName} placeholderTextColor={colors.placeholder} style={[styles.input, styles.inlineCategoryInput]} onSubmitEditing={() => void createCategoryInline()} returnKeyType="done" />
                 <Pressable onPress={() => void createCategoryInline()} style={({ pressed }) => [styles.inlineCategoryButton, pressed && styles.buttonPressed]}><Text style={styles.inlineCategoryButtonText}>{copy.save}</Text></Pressable>
               </View>
             ) : null}
@@ -747,7 +748,7 @@ export function NotebookEditorSheet({
             {notebookFormulas.map((formula) => (
               <View key={formula.id} style={styles.stepCard}>
                 <View style={styles.stepHeader}>
-                  <TextInput
+                  <CaretTextInput
                     value={formula.explanation}
                     onChangeText={(text) => updateFormula(formula.id, { explanation: text })}
                     onFocus={focusPlainField}
@@ -758,7 +759,7 @@ export function NotebookEditorSheet({
                   />
                   <Pressable onPress={() => setNotebookFormulas((current) => current.filter((entry) => entry.id !== formula.id))}><Text style={styles.removeStepText}>{copy.removeRow}</Text></Pressable>
                 </View>
-                <TextInput
+                <CaretTextInput
                   value={formula.latex}
                   onChangeText={(text) => updateFormula(formula.id, { latex: text })}
                   onFocus={focusPlainField}
@@ -786,7 +787,7 @@ export function NotebookEditorSheet({
               return (
                 <View key={item.id} style={styles.stepCard}>
                   <View style={styles.stepHeader}>
-                    <TextInput
+                    <CaretTextInput
                       ref={(node) => { inputRefs.current[railKey] = node; }}
                       value={formatNameValue(item.symbol, item.expression)}
                       onChangeText={(text) => {
@@ -837,7 +838,7 @@ export function NotebookEditorSheet({
               return (
               <View key={step.id} style={styles.stepCard}>
                 <View style={styles.stepHeader}>
-                  <TextInput
+                  <CaretTextInput
                     ref={(node) => { inputRefs.current[railKey] = node; }}
                     value={formatNameValue(step.resultSymbol ?? "", step.expression)}
                     onChangeText={(text) => {
@@ -860,8 +861,8 @@ export function NotebookEditorSheet({
                   <Pressable onPress={() => setNotebookSteps((current) => current.filter((entry) => entry.id !== step.id))}><Text style={styles.removeStepText}>{copy.removeRow}</Text></Pressable>
                 </View>
                 <Text style={styles.fieldSubLabel}>{copy.resultTitleLabel}</Text>
-                <TextInput value={step.title} onChangeText={(text) => updateStep(step.id, { title: text })} onFocus={focusPlainField} placeholder={copy.resultTitlePlaceholder} placeholderTextColor={colors.placeholder} style={[styles.stepInput, styles.stepFieldBelow]} />
-                <TextInput value={step.targetUnit} onChangeText={(text) => updateStep(step.id, { targetUnit: text })} onFocus={focusPlainField} placeholder={copy.outputUnitLabel} placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} style={[styles.stepInput, styles.stepFieldBelow]} />
+                <CaretTextInput value={step.title} onChangeText={(text) => updateStep(step.id, { title: text })} onFocus={focusPlainField} placeholder={copy.resultTitlePlaceholder} placeholderTextColor={colors.placeholder} style={[styles.stepInput, styles.stepFieldBelow]} />
+                <CaretTextInput value={step.targetUnit} onChangeText={(text) => updateStep(step.id, { targetUnit: text })} onFocus={focusPlainField} placeholder={copy.outputUnitLabel} placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} style={[styles.stepInput, styles.stepFieldBelow]} />
               </View>
               );
             })}

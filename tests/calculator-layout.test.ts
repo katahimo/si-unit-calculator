@@ -24,29 +24,29 @@ describe("resolveFontFactor", () => {
   });
 });
 
-// 結果カードの見出し行の高さ（アイコンボタン28dp）と、数字の marginTop。
-// `app/(tabs)/index.tsx` の resultHeader / resultValue と同じ値。
-const RESULT_CARD_LABEL_ROW_HEIGHT = 28;
-const RESULT_VALUE_MARGIN_TOP = 2;
+// 読み方の切り替えのチップ、式の1行（上下の余白込み）、その下に出る単位の候補の高さ。
+const CHIP_HEIGHT = 30;
+const EXPRESSION_LINE_HEIGHT = 28;
+const UNIT_RAIL_HEIGHT = 44;
 
 describe("resolveCalculatorLayout", () => {
   it("基準端末（360×640・等倍）ではキーまわりの寸法を1pxも詰めない", () => {
     const layout = resolveCalculatorLayout({ fontScale: 1, height: 640 });
     // screenPaddingBottom だけは 4 から 12 へ意図的に広げてある（`=` の真下にある「設定」タブの
     // 誤タップ対策。縮む先は middle で、この段階では下限に対して十分な余裕がある）。
-    expect(layout).toEqual({ fontFactor: 1, inputRowHeight: 44, keyboardPanelOpenByDefault: true, keyHeight: 42, keyRowGap: 6, keyRowMinHeight: 30, middleMinHeight: 84, panelsScrollHorizontally: false, resultCardPaddingVertical: 10, resultValueFontSize: 36, resultValueMinHeight: 44, screenPaddingBottom: 12, screenGap: 6, showResultCardLabel: true, unitRailAlwaysVisible: false });
+    expect(layout).toEqual({ sheetFooterHeight: 36, fontFactor: 1, sheetMinHeight: 98, keyboardPanelOpenByDefault: true, keyHeight: 42, keyRowGap: 6, keyRowMinHeight: 30, panelsScrollHorizontally: true, resultCardPaddingVertical: 10, screenPaddingBottom: 12, screenGap: 6 });
   });
 
   it("画面が低い段階ではパネルを1行の横スクロールに畳む", () => {
     // 折り返したグリッド（`ABC` は4行）は縦を食い、結果カードが下限まで潰れて中身が切れる。
     // 基準端末では一覧できる方が速いので折り返しのまま、低い端末でだけ1行にする。
-    expect(resolveCalculatorLayout({ fontScale: 1, height: 640 }).panelsScrollHorizontally).toBe(false);
-    expect(resolveCalculatorLayout({ fontScale: 1, height: 600 }).panelsScrollHorizontally).toBe(true);
+    expect(resolveCalculatorLayout({ fontScale: 1, height: 720 }).panelsScrollHorizontally).toBe(false);
+    expect(resolveCalculatorLayout({ fontScale: 1, height: 640 }).panelsScrollHorizontally).toBe(true);
     expect(resolveCalculatorLayout({ fontScale: 1, height: 460 }).panelsScrollHorizontally).toBe(true);
     // 文字を最大まで大きくすると、画面が高くても実効の高さが下がって1行へ落ちる
     // （760 / 1.2 ＝ 633 で基準の 640 を割る。780 なら 650 で基準内のまま）。
-    expect(resolveCalculatorLayout({ fontScale: 1.5, height: 760 }).panelsScrollHorizontally).toBe(true);
-    expect(resolveCalculatorLayout({ fontScale: 1.5, height: 780 }).panelsScrollHorizontally).toBe(false);
+    expect(resolveCalculatorLayout({ fontScale: 1.5, height: 860 }).panelsScrollHorizontally).toBe(true);
+    expect(resolveCalculatorLayout({ fontScale: 1.5, height: 870 }).panelsScrollHorizontally).toBe(false);
   });
 
   it("画面が低いほどキーの高さと行間を詰める", () => {
@@ -54,8 +54,8 @@ describe("resolveCalculatorLayout", () => {
     const dense = resolveCalculatorLayout({ fontScale: 1, height: 520 });
     expect(compact.keyHeight).toBe(38);
     expect(dense.keyHeight).toBe(34);
-    expect(dense.middleMinHeight).toBeLessThan(compact.middleMinHeight);
-    expect(compact.middleMinHeight).toBeLessThan(84);
+    expect(dense.sheetMinHeight).toBeLessThan(compact.sheetMinHeight);
+    expect(compact.sheetMinHeight).toBeLessThan(98);
   });
 
   it("文字を大きくした端末は、画面が高くても段階を1つ下げる", () => {
@@ -71,28 +71,15 @@ describe("resolveCalculatorLayout", () => {
   it("最大まで拡大した低い端末では、結果カードを畳んででもキーパッドを入れる", () => {
     const ultra = resolveCalculatorLayout({ fontScale: 1.3, height: 560 });
     expect(ultra.keyHeight).toBe(30);
-    expect(ultra.middleMinHeight).toBe(38);
+    expect(ultra.sheetMinHeight).toBe(78);
   });
 
-  it("どの段階でも middleMinHeight は結果の数字の行が入る高さ", () => {
-    // 結果カードの上半分（見出し行があればそれと、数字まで）はスクロールの外に固定してある。
-    // ここを割ると数字そのものが切り取られる＝「スクロールしないと計算結果が見えない」に戻る。
+  it("どの段階でも、計算ボックスの下端に読み方の切り替えが、その上に式の1行と単位の候補が入る", () => {
     for (const height of [780, 640, 600, 520, 460, 360]) {
       const layout = resolveCalculatorLayout({ fontScale: 1, height });
-      const head = layout.resultCardPaddingVertical + (layout.showResultCardLabel ? RESULT_CARD_LABEL_ROW_HEIGHT : 0) + RESULT_VALUE_MARGIN_TOP + layout.resultValueMinHeight;
-      expect(layout.middleMinHeight).toBeGreaterThanOrEqual(head);
+      expect(layout.sheetFooterHeight).toBeGreaterThanOrEqual(CHIP_HEIGHT);
+      expect(layout.sheetMinHeight).toBeGreaterThanOrEqual(EXPRESSION_LINE_HEIGHT + UNIT_RAIL_HEIGHT);
     }
-  });
-
-  it("縦が足りない段階では、結果の数字を小さくしてでも1行を残す", () => {
-    const regular = resolveCalculatorLayout({ fontScale: 1, height: 640 });
-    const compact = resolveCalculatorLayout({ fontScale: 1, height: 600 });
-    const ultra = resolveCalculatorLayout({ fontScale: 1, height: 460 });
-    expect(regular.resultValueFontSize).toBeGreaterThan(compact.resultValueFontSize);
-    expect(compact.resultValueFontSize).toBeGreaterThan(ultra.resultValueFontSize);
-    // 見出し行（約28dp）は数字より上に積まれるので、低い段階では畳んでアイコンを数字の行へ移す。
-    expect(regular.showResultCardLabel).toBe(true);
-    expect(compact.showResultCardLabel).toBe(false);
   });
 
   it("低い段階ではキーボードのパネルを既定で畳む", () => {
@@ -102,14 +89,6 @@ describe("resolveCalculatorLayout", () => {
     expect(resolveCalculatorLayout({ fontScale: 1, height: 600 }).keyboardPanelOpenByDefault).toBe(true);
     expect(resolveCalculatorLayout({ fontScale: 1, height: 520 }).keyboardPanelOpenByDefault).toBe(false);
     expect(resolveCalculatorLayout({ fontScale: 1, height: 460 }).keyboardPanelOpenByDefault).toBe(false);
-  });
-
-  it("単位レールの常時表示は、縦に余裕のある端末だけにする", () => {
-    // 360×640 で出し続けると、`ABC` パネルと2行の式が重なったときにキーパッドがタブバーへ潜る。
-    expect(resolveCalculatorLayout({ fontScale: 1, height: 780 }).unitRailAlwaysVisible).toBe(true);
-    expect(resolveCalculatorLayout({ fontScale: 1, height: 640 }).unitRailAlwaysVisible).toBe(false);
-    expect(resolveCalculatorLayout({ bannerHeight: 50, fontScale: 1, height: 740 }).unitRailAlwaysVisible).toBe(false);
-    expect(resolveCalculatorLayout({ fontScale: 1.2, height: 780 }).unitRailAlwaysVisible).toBe(false);
   });
 
   it("バナー広告のぶんを引いてから段階を選ぶ", () => {
