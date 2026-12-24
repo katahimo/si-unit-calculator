@@ -16,6 +16,7 @@ describe("resolveAnswerPrefix", () => {
     expect(resolveAnswerPrefix("live", "12V/4kΩ", "3 mA")).toBe("= ");
     expect(resolveAnswerPrefix("confirmed", "12V/4kΩ", "3 mA")).toBe("= ");
     expect(resolveAnswerPrefix("hidden", "12V/4kΩ", "3 mA")).toBeNull();
+    expect(resolveAnswerPrefix("live", "4.7kΩ", "4,7 kΩ")).toBeNull();
   });
 
   it("does not repeat a lone value until = is pressed", () => {

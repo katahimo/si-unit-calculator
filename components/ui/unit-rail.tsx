@@ -1,3 +1,5 @@
+// 画面の中で最も多く作り直される部品なので、className を使わないこのファイルでは NativeWind の包みを外す。
+/** @jsxImportSource react */
 import { memo, useMemo, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
@@ -86,9 +88,6 @@ export const UnitRail = memo(function UnitRail({ activeSymbol, categoriesPlaceme
   const styles = useMemo(() => createStyles(colors), [colors]);
   const copy = COPY[language];
 
-  const suggestionLabel = (suggestion: UnitSuggestion) =>
-    (suggestion.unit.name ? localizedText(suggestion.unit.name, language) : undefined) ?? unitGroupLabel(suggestion.group.id);
-
   const categoryLabel = state.group ? unitGroupLabel(state.group.id) : copy.paletteAuto;
   const hintLabel = state.target.kind === "fix" ? copy.hintFix
     : state.target.kind === "complete" ? copy.hintComplete
@@ -152,28 +151,7 @@ export const UnitRail = memo(function UnitRail({ activeSymbol, categoriesPlaceme
         {state.candidates.length ? (
           // key は候補の記号列（use-unit-rail.ts の scrollKey の注記を参照）。候補が入れ替わった
           // ときだけ ScrollView を作り直して、範囲外に残った横スクロール位置を捨てる。
-          <ScrollView
-            contentContainerStyle={styles.hintRail}
-            horizontal
-            key={state.scrollKey}
-            keyboardShouldPersistTaps="handled"
-            showsHorizontalScrollIndicator={false}
-          >
-            {state.candidates.map((suggestion) => {
-              const isActive = suggestion.unit.symbol === activeSymbol;
-              return (
-              <Pressable
-                accessibilityLabel={`${suggestion.unit.symbol} ${suggestionLabel(suggestion)}`}
-                key={`${suggestion.group.id}-${suggestion.unit.symbol}`}
-                onPress={() => onApply(suggestion.unit.symbol)}
-                style={({ pressed }) => [styles.unitChip, isActive && styles.unitChipActive, pressed && styles.pressed]}
-              >
-                <Text style={[styles.unitChipSymbol, isActive && styles.unitChipTextActive]}>{suggestion.unit.symbol}</Text>
-                <Text numberOfLines={1} style={[styles.unitChipName, isActive && styles.unitChipTextActive]}>{suggestionLabel(suggestion)}</Text>
-              </Pressable>
-              );
-            })}
-          </ScrollView>
+          <RailChips activeSymbol={activeSymbol} candidates={state.candidates} key={state.scrollKey} language={language} onApply={onApply} styles={styles} />
         ) : (
           <Text style={styles.hintEmpty}>{copy.noCandidates}</Text>
         )}
@@ -182,7 +160,46 @@ export const UnitRail = memo(function UnitRail({ activeSymbol, categoriesPlaceme
       {categoriesPlacement === "below" ? categoryRow : null}
     </View>
   );
-});
+}, isSameRail);
+
+/** 状態はキャレットが動くたびに作り直されるので、画面に出るものだけを比べる（候補は `scrollKey` が同じなら同じ並び）。 */
+function isSameRail({ state: previous, ...previousProps }: Props, { state: next, ...nextProps }: Props) {
+  return (Object.keys({ ...previousProps, ...nextProps }) as (keyof typeof nextProps)[]).every((key) => Object.is(previousProps[key], nextProps[key]))
+    && previous.scrollKey === next.scrollKey
+    && previous.target.kind === next.target.kind
+    && previous.group === next.group
+    && previous.groups === next.groups
+    && previous.isExpanded === next.isExpanded;
+}
+
+type RailChipsProps = Pick<Props, "activeSymbol" | "language" | "onApply"> & {
+  candidates: UnitSuggestion[];
+  styles: ReturnType<typeof createStyles>;
+};
+
+/** 候補の並び。`key`（候補の記号列）が変われば作り直されるので、`candidates` の参照の違いでは描き直さない。 */
+const RailChips = memo(function RailChips({ activeSymbol, candidates, language, onApply, styles }: RailChipsProps) {
+  const { unitGroupLabel } = useGlobalSettings();
+  return (
+    <ScrollView contentContainerStyle={styles.hintRail} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>
+      {candidates.map(({ group, unit }) => {
+        const isActive = unit.symbol === activeSymbol;
+        const label = (unit.name ? localizedText(unit.name, language) : undefined) ?? unitGroupLabel(group.id);
+        return (
+          <Pressable
+            accessibilityLabel={`${unit.symbol} ${label}`}
+            key={`${group.id}-${unit.symbol}`}
+            onPress={() => onApply(unit.symbol)}
+            style={({ pressed }) => [styles.unitChip, isActive && styles.unitChipActive, pressed && styles.pressed]}
+          >
+            <Text style={[styles.unitChipSymbol, isActive && styles.unitChipTextActive]}>{unit.symbol}</Text>
+            <Text numberOfLines={1} style={[styles.unitChipName, isActive && styles.unitChipTextActive]}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}, (previous, next) => previous.activeSymbol === next.activeSymbol && previous.language === next.language && previous.onApply === next.onApply && previous.styles === next.styles);
 
 // 単位チップの見た目は app/(tabs)/index.tsx の単位ピッカーのシート（renderUnitChip）と同じ値。
 // あちらは点灯（表示単位）の状態を持つのでこの部品には寄せていない。片方だけ変えないこと。

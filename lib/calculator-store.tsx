@@ -1264,7 +1264,9 @@ export function CalculatorProvider({ children }: { children: ReactNode }) {
         const loadedActiveNotebookId = typeof activeNotebookIdRaw === "string" && nextNotebooks.some((notebook) => notebook.id === activeNotebookIdRaw) ? activeNotebookIdRaw : null;
 
         if (!active) return;
-        setConstants(parseStoredArray(constantsRaw).filter(isSavedConstant));
+        // ref も必ず埋める。空のままだと、行を編集した時点で changeHistory が空の一覧を書き戻して定数が全部消える。
+        constantsRef.current = parseStoredArray(constantsRaw).filter(isSavedConstant);
+        setConstants(constantsRef.current);
         historyRef.current = withLineNumbers(parseStoredArray(historyRaw).filter(isSavedCalculation));
         setHistory(historyRef.current);
         setFavoriteUnits(parseStoredArray(favoriteUnitsRaw).filter((unit): unit is string => typeof unit === "string"));

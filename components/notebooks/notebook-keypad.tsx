@@ -36,7 +36,8 @@ type Props = {
   onKey: (key: string) => void;
   onInsert: (text: string) => void;
   onPrefix: (prefix: string) => void;
-  onApplyUnit: (symbol: string) => void;
+  /** 単位の候補をここに出すとき（編集シート）。詳細画面は欄のすぐ下に出すので渡さない。 */
+  onApplyUnit?: (symbol: string) => void;
   onMoveCaret: (delta: 1 | -1) => void;
   onToggleOsKeyboard: () => void;
   onDismiss: () => void;
@@ -61,7 +62,7 @@ export const NotebookKeypad = memo(function NotebookKeypad({ language, layout, f
   const [tool, setTool] = useState<KeyboardTool | null>("units");
   const keyboardConstants = useMemo(() => symbols.map((symbol) => ({ symbol })), [symbols]);
 
-  const rail = <UnitRail language={language} onApply={onApplyUnit} state={unitRail} />;
+  const rail = onApplyUnit ? <UnitRail language={language} onApply={onApplyUnit} state={unitRail} /> : null;
   const fieldLabelText = <Text numberOfLines={1} style={styles.fieldLabel}>{fieldLabel}</Text>;
   const dismissButton = (
     <Pressable accessibilityLabel={labels.dismiss} accessibilityRole="button" hitSlop={4} onPress={onDismiss} style={({ pressed }) => [styles.topBarButton, pressed && styles.pressed]}>

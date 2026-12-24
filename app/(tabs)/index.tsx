@@ -1,4 +1,6 @@
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+// className を使わないので NativeWind の包み（全要素にフックが付く）を外す。使うのは ScreenContainer の中だけ。
+/** @jsxImportSource react */
+import { Fragment, memo, useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -7,7 +9,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  type PressableProps,
   ScrollView,
   type StyleProp,
   StyleSheet,
@@ -17,14 +18,16 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CALCULATOR_BANNER_HEIGHT, CalculatorBannerAd } from "@/components/ads/calculator-banner-ad";
 import { ScreenContainer } from "@/components/screen-container";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ConstantEditorSheet } from "@/components/ui/constant-editor-sheet";
+import { HiddenExpressionInput } from "@/components/ui/hidden-expression-input";
 import { IconSymbol } from "@/components/ui/icon-symbol";
+import { ExpressionCaret, ExpressionPiece } from "@/components/ui/expression-tokens";
 import { ExpressionKeyboard } from "@/components/ui/expression-keyboard";
 import { type ThemeColorPalette } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
@@ -145,17 +148,6 @@ type UnitMenu =
 const unitMenuFor = (expression: string, segment: ExpressionSegment): UnitMenu =>
   ({ kind: "expression", expression, start: segment.start, end: segment.end, text: segment.text, canonical: segment.canonical, isUnknown: segment.kind === "unknown-unit" });
 
-/**
- * 式の入力欄に描くキャレット（カーソル）。
- *
- * OSのキーボードを受けるTextInputは1×1の透明な要素として隠してあり、そもそもキャレットが
- * 見えない。加えてこの電卓は「入力欄を触らずキーパッドで式を組み立てる」設計なので、
- * フォーカスの有無に関わらずカーソル位置が常に見えている必要がある。だからアプリ側で描く。
- *
- * 点滅させるのは、静止した縦棒だと式の一部（`|` のような記号）と見分けられないため。
- * 点滅は reanimated の共有値だけで回し、setState を使わない（1秒ごとに再レンダーが走ると
- * 入力のたびに式の解析までやり直すことになる）。
- */
 /** 過去の行の答えを、計算したときの表示単位で作り直す。 */
 const tapeAnswerCache = new WeakMap<SavedCalculation, { key: string; answer: TapeAnswer }>();
 type TapeAnswer = { decimalText: string; forms: AnswerForms; unit: string; unitLabel: string };
@@ -218,10 +210,8 @@ const segmentStyle = (styles: CalculatorStyles, kind: ExpressionSegment["kind"])
     : styles.tokenOperator;
 
 type LineView = TapeLine & TapeAnswer;
-type OpenLineOptions = { caret?: number; answer?: "confirmed" | "hidden"; menu?: UnitMenu };
 
-/** 編集していない行。押した場所にキャレットを置いて、その行を編集中にする。 */
-const PastLine = memo(function PastLine({ activeBase, colors, copy, identifiers, line, onDelete, onInsertReference, onOpen, styles, valueForm }: {
+type PastLineProps = {
   activeBase: NumberBase;
   colors: ThemeColorPalette;
   copy: typeof EN_COPY;
@@ -232,7 +222,27 @@ const PastLine = memo(function PastLine({ activeBase, colors, copy, identifiers,
   onOpen: (entry: SavedCalculation, options: OpenLineOptions) => void;
   styles: CalculatorStyles;
   valueForm: ValueForm;
-}) {
+};
+
+const isShallowEqual = <T extends object>(left: T, right: T) =>
+  (Object.keys(left) as (keyof T)[]).every((key) => Object.is(left[key], right[key]));
+
+/**
+ * 過去の行を描き直さなくてよいか。`line` は行の一覧を作り直すたびに新しいオブジェクトになり、`identifiers` は
+ * 計算を足すたびに1つ増えるので、参照ではなく中身で比べる。名前は、その行の式に出てくるものだけを見る。
+ */
+function isSamePastLine(previous: PastLineProps, next: PastLineProps) {
+  const { identifiers: previousNames, line: previousLine, ...previousRest } = previous;
+  const { identifiers: nextNames, line: nextLine, ...nextRest } = next;
+  if (!isShallowEqual(previousRest, nextRest) || !isShallowEqual(previousLine, nextLine)) return false;
+  if (previousNames === nextNames) return true;
+  const used = (names: string[]) => names.filter((name) => nextLine.entry.expression.includes(name)).sort().join(" ");
+  return used(previousNames) === used(nextNames);
+}
+type OpenLineOptions = { caret?: number; answer?: "confirmed" | "hidden"; menu?: UnitMenu };
+
+/** 編集していない行。押した場所にキャレットを置いて、その行を編集中にする。 */
+const PastLine = memo(function PastLine({ activeBase, colors, copy, identifiers, line, onDelete, onInsertReference, onOpen, styles, valueForm }: PastLineProps) {
   const { entry } = line;
   const { expression } = entry;
   const segments = useMemo(() => analyzeExpression(expression, identifiers).segments, [expression, identifiers]);
@@ -283,74 +293,12 @@ const PastLine = memo(function PastLine({ activeBase, colors, copy, identifiers,
       <DeleteLineButton colors={colors} label={copy.deleteLine(reference)} onPress={() => onDelete(entry)} styles={styles} />
     </View>
   );
-});
+}, isSamePastLine);
 
 function DeleteLineButton({ colors, label, onPress, styles }: { colors: ThemeColorPalette; label: string; onPress: () => void; styles: CalculatorStyles }) {
   return (
     <Pressable accessibilityLabel={label} accessibilityRole="button" hitSlop={{ right: 12 }} onPress={onPress} style={({ pressed }) => [styles.lineDelete, pressed && styles.pressed]}>
       <IconSymbol name="xmark" size={13} color={colors.muted} />
-    </Pressable>
-  );
-}
-
-function ExpressionCaret({ colors }: { colors: ThemeColorPalette }) {
-  const opacity = useSharedValue(1);
-  useEffect(() => {
-    // 消えている時間を短くして「文字の隙間」に見えないようにする。
-    opacity.value = withRepeat(withSequence(withTiming(0.15, { duration: 480 }), withTiming(1, { duration: 480 })), -1, false);
-  }, [opacity]);
-  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  return (
-    <Animated.View
-      // 幅を持つ要素なので、キャレットの手前と後ろの文字が離れて見えないよう左右のマージンは負にしない。
-      // 等幅フォントの字送りより細くしてあるため、文字の並びは崩れない。
-      // **高さは EXPRESSION_FONT_SIZE から導く。** 固定値で置くと文字サイズを変えたときに
-      // キャレットだけ取り残されて、行の中で高さが合わなくなる（19px時代の 22 がそれだった）。
-      style={[{ backgroundColor: colors.caret, borderRadius: 1, height: EXPRESSION_FONT_SIZE + 3, width: 2 }, animatedStyle]}
-    />
-  );
-}
-
-/**
- * 式の入力欄（色分けしたトークン列）の一片。タップされた位置から何文字目かを割り出す。
- *
- * 幅は `onLayout` で実測する。等幅フォントなので「一片の幅に対するタップ位置の割合 × 文字数」が
- * そのまま何文字目かになり、プラットフォームごとに違う等幅の字送り比率を係数として持たずに済む
- * （キャレットの位置を文字幅から計算せず、要素の間に挟み込むのと同じ理由）。
- */
-function ExpressionPiece({ accessibilityLabel, children, length, onPlaceCaret, onPress, proportional, start, style }: {
-  accessibilityLabel?: string;
-  children: ReactNode;
-  length: number;
-  onPlaceCaret: (position: number) => void;
-  onPress?: () => void;
-  proportional: boolean;
-  start: number;
-  style: PressableProps["style"];
-}) {
-  const widthRef = useRef(0);
-  return (
-    <Pressable
-      accessibilityLabel={accessibilityLabel}
-      onLayout={(event) => { widthRef.current = event.nativeEvent.layout.width; }}
-      onPress={(event) => {
-        const width = widthRef.current;
-        // react-native-web はマウスのクリックを DOM の click からそのまま onPress へ渡すので、
-        // nativeEvent は MouseEvent そのもので locationX を持たない（ネイティブの
-        // GestureResponderEvent だけが持つ）。Webでは同じ意味を持つ offsetX で補う。
-        const native = event.nativeEvent as { locationX?: number; offsetX?: number };
-        const x = typeof native.locationX === "number" ? native.locationX : native.offsetX;
-        // 枠とアイコンを持つ一片（未対応単位）は要素の幅と文字の幅が一致しないので、割合から
-        // 文字数を割り出さず末尾へ置く。文字だけの一片は等幅なので割合がそのまま文字数になる。
-        const offset = proportional && width > 0 && typeof x === "number" && Number.isFinite(x)
-          ? Math.round((Math.max(0, Math.min(width, x)) / width) * length)
-          : length;
-        onPlaceCaret(start + offset);
-        onPress?.();
-      }}
-      style={style}
-    >
-      {children}
     </Pressable>
   );
 }
@@ -558,32 +506,32 @@ const ONBOARDING_SLIDES: Record<AppLanguage, OnboardingSlide[]> = {
   en: [
     { title: "Calculation with units", body: "Write quantities with their units; conversions are part of the calculation. The answer appears beside the expression as you type, and = confirms it. Confirmed lines are numbered, so a later expression can refer to #1.", example: "1kΩ × 1mA = 1 V" },
     { title: "Dimensional checking", body: "Quantities of different dimensions, such as length and mass, are not added; the reason is shown instead. Unrecognized units appear in red, and tapping one lists possible corrections.", example: "3m + 2kg" },
-    { title: "Units of the answer", body: "The unit is chosen to keep the number easy to read. After pressing =, you can select another from the row below the expression. Worked formulas are collected in the Library tab.", example: "12V / 4.7kΩ = 2.55319 mA" },
+    { title: "Units of the answer", body: "The unit is chosen to keep the number easy to read. To change it, tap the unit of the answer and select another. Worked formulas are collected in the Library tab.", example: "12V / 4.7kΩ = 2.55319 mA" },
   ],
   ja: [
     { title: "単位を含む式の計算", body: "数値に単位を付けたまま式を書くと、換算を含めて計算します。答えは入力中から式の右に表示され、= で確定します。確定した行には番号が付き、後の式から #1 のように参照できます。", example: "1kΩ × 1mA = 1 V" },
     { title: "次元の検査", body: "長さと質量のように次元の異なる量は、足し引きせずに理由を表示します。登録のない単位は赤く表示され、タップすると修正候補が並びます。", example: "3m + 2kg" },
-    { title: "答えの単位", body: "答えの単位は、数値が読みやすい桁になるように選ばれます。= を押した後は、式の下に並ぶ単位から選び直せます。手順付きの公式は「ライブラリ」タブに収録しています。", example: "12V / 4.7kΩ = 2.55319 mA" },
+    { title: "答えの単位", body: "答えの単位は、数値が読みやすい桁になるように選ばれます。答えの単位をタップすると、別の単位を選べます。手順付きの公式は「ライブラリ」タブに収録しています。", example: "12V / 4.7kΩ = 2.55319 mA" },
   ],
   es: [
     { title: "Cálculo con unidades", body: "Escribe las magnitudes con sus unidades; las conversiones forman parte del cálculo. La respuesta aparece junto a la expresión mientras escribes y se confirma con =. Las líneas confirmadas se numeran, de modo que otra expresión puede remitir a #1.", example: "1kΩ × 1mA = 1 V" },
     { title: "Comprobación dimensional", body: "Las magnitudes de distinta dimensión, como longitud y masa, no se suman; en su lugar se indica el motivo. Las unidades no reconocidas aparecen en rojo y, al tocarlas, se muestran posibles correcciones.", example: "3m + 2kg" },
-    { title: "Unidad de la respuesta", body: "La unidad se elige para que el número sea fácil de leer. Después de pulsar =, puedes seleccionar otra en la fila situada bajo la expresión. Las fórmulas desarrolladas están en la pestaña Biblioteca.", example: "12V / 4.7kΩ = 2,55319 mA" },
+    { title: "Unidad de la respuesta", body: "La unidad se elige para que el número sea fácil de leer. Para cambiarla, toca la unidad de la respuesta y selecciona otra. Las fórmulas desarrolladas están en la pestaña Biblioteca.", example: "12V / 4.7kΩ = 2,55319 mA" },
   ],
   "pt-BR": [
     { title: "Cálculo com unidades", body: "Escreva as grandezas com suas unidades; as conversões fazem parte do cálculo. A resposta aparece ao lado da expressão enquanto você digita e é confirmada com =. As linhas confirmadas são numeradas, e uma expressão posterior pode usar #1.", example: "1kΩ × 1mA = 1 V" },
     { title: "Verificação dimensional", body: "Grandezas de dimensões diferentes, como comprimento e massa, não são somadas; o motivo é exibido. Unidades não reconhecidas aparecem em vermelho e, ao tocar nelas, surgem possíveis correções.", example: "3m + 2kg" },
-    { title: "Unidade da resposta", body: "A unidade é escolhida para manter o número fácil de ler. Depois de tocar em =, você pode selecionar outra na linha abaixo da expressão. As fórmulas resolvidas passo a passo estão na aba Biblioteca.", example: "12V / 4.7kΩ = 2,55319 mA" },
+    { title: "Unidade da resposta", body: "A unidade é escolhida para manter o número fácil de ler. Para mudá-la, toque na unidade da resposta e selecione outra. As fórmulas resolvidas passo a passo estão na aba Biblioteca.", example: "12V / 4.7kΩ = 2,55319 mA" },
   ],
   de: [
     { title: "Rechnen mit Einheiten", body: "Größen werden mit ihren Einheiten eingegeben; Umrechnungen sind Teil der Rechnung. Das Ergebnis steht schon bei der Eingabe neben dem Ausdruck und wird mit = bestätigt. Bestätigte Zeilen sind nummeriert, sodass spätere Ausdrücke auf #1 verweisen können.", example: "1kΩ × 1mA = 1 V" },
     { title: "Prüfung der Dimensionen", body: "Größen verschiedener Dimension, etwa Länge und Masse, werden nicht addiert; stattdessen wird der Grund angezeigt. Unbekannte Einheiten erscheinen rot, und beim Antippen werden mögliche Korrekturen angeboten.", example: "3m + 2kg" },
-    { title: "Einheit des Ergebnisses", body: "Die Einheit wird so gewählt, dass die Zahl gut lesbar bleibt. Nach = lässt sich in der Zeile unter dem Ausdruck eine andere auswählen. Formeln mit Rechenschritten enthält der Tab Bibliothek.", example: "12V / 4.7kΩ = 2,55319 mA" },
+    { title: "Einheit des Ergebnisses", body: "Die Einheit wird so gewählt, dass die Zahl gut lesbar bleibt. Zum Ändern die Einheit des Ergebnisses antippen und eine andere auswählen. Formeln mit Rechenschritten enthält der Tab Bibliothek.", example: "12V / 4.7kΩ = 2,55319 mA" },
   ],
   fr: [
     { title: "Calcul avec unités", body: "Les grandeurs s'écrivent avec leurs unités ; les conversions font partie du calcul. Le résultat s'affiche à côté de l'expression pendant la saisie et se valide avec =. Les lignes validées sont numérotées : une expression ultérieure peut faire référence à #1.", example: "1kΩ × 1mA = 1 V" },
     { title: "Contrôle des dimensions", body: "Des grandeurs de dimensions différentes, comme une longueur et une masse, ne sont pas additionnées ; le motif est indiqué. Les unités non reconnues apparaissent en rouge et, au toucher, des corrections sont proposées.", example: "3m + 2kg" },
-    { title: "Unité du résultat", body: "L'unité est choisie pour que le nombre reste facile à lire. Après =, vous pouvez en sélectionner une autre dans la ligne située sous l'expression. Les formules détaillées se trouvent dans l'onglet Bibliothèque.", example: "12V / 4.7kΩ = 2,55319 mA" },
+    { title: "Unité du résultat", body: "L'unité est choisie pour que le nombre reste facile à lire. Pour la changer, touchez l'unité du résultat et sélectionnez-en une autre. Les formules détaillées se trouvent dans l'onglet Bibliothèque.", example: "12V / 4.7kΩ = 2,55319 mA" },
   ],
 };
 
@@ -628,8 +576,7 @@ export default function CalculatorScreen() {
   const [expression, setExpression] = useState("");
   // キャレット（テキスト選択範囲）を追跡し、単位チップ・キーパッドの入力先を「末尾」ではなく
   // 「今カーソルがある位置」にするために使う。pendingSelection はプログラムから挿入した直後だけ
-  // TextInput の selection props を強制するための一時的な値で、適用後すぐ null に戻して
-  // ユーザー自身のカーソル操作と競合しないようにする。
+  // OSのキーボードの受け口（HiddenExpressionInput）のキャレットを合わせるための値。
   const [selection, setSelection] = useState<{ start: number; end: number }>({ start: expression.length, end: expression.length });
   const [pendingSelection, setPendingSelection] = useState<{ start: number; end: number } | null>(null);
   const [targetUnit, setTargetUnit] = useState(DEFAULT_TARGET_UNIT);
@@ -1108,7 +1055,10 @@ export default function CalculatorScreen() {
     return canonical ? copy.unresolvedUnitSuggestion(segment.text, canonical) : copy.unresolvedUnitUnknown(segment.text);
   };
 
+  // 新しい行の保存が終わる前にもう一度 `=` が押されると、同じ計算が2行になる。
+  const isAddingLineRef = useRef(false);
   const calculate = async (expressionOverride?: string, targetUnitOverride?: string) => {
+    if (isAddingLineRef.current) return;
     const input = (expressionOverride ?? expression).trim();
     // サンプルは、どの行を編集していても新しい行に入る。
     const line = expressionOverride === undefined ? activeEntry : undefined;
@@ -1134,6 +1084,7 @@ export default function CalculatorScreen() {
     }
     setError("");
     setNotice("");
+    isAddingLineRef.current = !line;
     try {
       // リアルタイム表示と同じ評価関数を使う（定数定義の扱いが2箇所でずれないようにするため）。
       // 保存は副作用なので、確定操作であるここだけで行う。
@@ -1200,11 +1151,13 @@ export default function CalculatorScreen() {
       if (!alreadyDiagnosed) setError(cause instanceof Error ? (unitErrorMessage(cause, language) ?? cause.message) : copy.expressionCalculationFailed);
       playErrorShake();
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      isAddingLineRef.current = false;
     }
   };
 
   /** プログラムから式を書き換えた直後にキャレットを挿入位置の直後へ移すための共通処理。
-   * pendingSelection は次のレンダー後に自動で解除され、以降はユーザー自身のカーソル操作を邪魔しない。
+   * 渡した位置は HiddenExpressionInput が一度だけ反映し、以降はユーザー自身のカーソル操作を邪魔しない。
    *
    * **ここで接頭語の記録（prefixEntry）を必ず捨てる。** キャレットが動く＝押した直後ではなくなる
    * ので、記録を残すと「離して戻る」だけでトグルが復活し、利用者がもう接頭語のつもりでいない
@@ -1511,6 +1464,21 @@ export default function CalculatorScreen() {
     if (mode === "insert") setTimeout(() => unitSearchRef.current?.focus(), 350);
   };
 
+  // 単位レールへ渡すものは参照を固定する（打鍵のたびに新しい関数を渡すと、候補が同じでも描き直される）。
+  const railActionsRef = useRef({ applyUnitCandidate, openUnitPicker, toggleBaseInput });
+  useInsertionEffect(() => {
+    railActionsRef.current = { applyUnitCandidate, openUnitPicker, toggleBaseInput };
+  });
+  const stableApplyUnit = useCallback((symbol: string) => railActionsRef.current.applyUnitCandidate(symbol), []);
+  const stableOpenUnitSearch = useCallback(() => railActionsRef.current.openUnitPicker("insert"), []);
+  // 進数入力の入口。式が空か10進の整数のときだけ出す（途中式からは基数を読み替えようが無い）。
+  // 単位の仲間に見えないよう、進数チップと同じ色の丸いボタンにしている。
+  const baseInputEntry = useMemo(() => (canStartBaseInput ? (
+    <Pressable accessibilityLabel={COPY[language].baseInput} onPress={() => railActionsRef.current.toggleBaseInput()} style={({ pressed }) => [styles.baseEntryButton, pressed && styles.pressed]}>
+      <Text style={styles.baseEntryText}>0x</Text>
+    </Pressable>
+  ) : null), [canStartBaseInput, language, styles]);
+
   // シートのチップの点灯は「今の表示単位」を示すものなので、式へ挿す用途のときは何も点けない。
   const pickerChipActive = (symbol: string) => unitPickerMode === "display" && displayUnit === symbol;
 
@@ -1565,6 +1533,11 @@ export default function CalculatorScreen() {
     setAnswerMark(null);
   };
 
+  const openNewLineRef = useRef(openNewLine);
+  useEffect(() => {
+    openNewLineRef.current = openNewLine;
+  });
+
   const stepLine = (direction: "older" | "newer") => {
     const next = stepRecall(activeIndex, history.length, direction);
     if (next === activeIndex) return;
@@ -1607,14 +1580,6 @@ export default function CalculatorScreen() {
     };
   }, []);
 
-  // pendingSelection は挿入直後の1回だけ TextInput のカーソル位置を強制するためのもの。
-  // 反映済みの次のレンダーで解除し、以降はユーザー自身の操作でカーソルを自由に動かせるようにする。
-  useEffect(() => {
-    if (!pendingSelection) return;
-    const timer = setTimeout(() => setPendingSelection(null), 0);
-    return () => clearTimeout(timer);
-  }, [pendingSelection]);
-
   // 履歴はAsyncStorageから非同期に読み込まれるため、マウント直後は必ず空配列。isHistoryLoading
   // が false になった最初のタイミングで一度だけ、最後に計算した式(history[0])を反映する。
   // その間にユーザーが何か入力していたら（クイックアクション・プリセット復元含む）、
@@ -1649,21 +1614,14 @@ export default function CalculatorScreen() {
     if (appliedQuickRef.current === action) return;
     appliedQuickRef.current = action ?? null;
     if (shortcut.expression && shortcut.targetUnit) {
-      setActiveId(null);
-      setBaseInputMode(null);
-      resetPalette();
-      setExpression(shortcut.expression);
-      placeCaret(shortcut.expression.length);
-      setTargetUnit(shortcut.targetUnit);
-      setFixSelection(null);
-      setError("");
+      openNewLineRef.current(shortcut.expression, shortcut.targetUnit);
       setNotice(action === "speed" ? copy.speedExampleReady : copy.pressureExampleReady);
     }
     if (shortcut.sampleCategory) {
       setSampleCategory(shortcut.sampleCategory);
       setNotice(copy.chooseSampleToStart);
     }
-  }, [copy, language, quick, resetPalette]);
+  }, [copy, language, quick]);
 
   useEffect(() => {
     const nextExpression = Array.isArray(presetExpression) ? presetExpression[0] : presetExpression;
@@ -1673,16 +1631,9 @@ export default function CalculatorScreen() {
     const presetToken = `${nextExpression}\u0000${nextUnit ?? ""}`;
     if (appliedPresetRef.current === presetToken) return;
     appliedPresetRef.current = presetToken;
-    setActiveId(null);
-    setBaseInputMode(null);
-    resetPalette();
-    setExpression(nextExpression);
-    placeCaret(nextExpression.length);
-    setTargetUnit(nextUnit ?? "");
-    setFixSelection(null);
-    setError("");
+    openNewLineRef.current(nextExpression, nextUnit ?? "");
     setNotice(copy.savedItemLoaded);
-  }, [copy, language, presetExpression, presetUnit, resetPalette]);
+  }, [copy, language, presetExpression, presetUnit]);
 
   const applySample = (sample: SampleCalculation) => {
     markUserInteraction();
@@ -1787,8 +1738,10 @@ export default function CalculatorScreen() {
   // **1打鍵あたり108〜154ms**（画面全体の約7割）かかっていた。キーの見た目と挙動は
   // 進数入力モード以外では何も変わらないので、参照をrefで固定してJSXごとメモ化する。
   // **ref の更新は effect で行うこと**（レンダー中に書くと react-hooks/refs が誤検知する）。
+  // 続けて押されたキーは、キーボードが反映を待って layout effect から呼ぶ。それより先に最新の関数へ入れ替わるよう
+  // insertion effect で更新する（effect だと1つ前の式を見た関数が呼ばれる）。
   const pressKeyRef = useRef(pressKey);
-  useEffect(() => {
+  useInsertionEffect(() => {
     pressKeyRef.current = pressKey;
   });
   const stablePressKey = useCallback((key: string) => pressKeyRef.current(key), []);
@@ -1801,7 +1754,7 @@ export default function CalculatorScreen() {
   );
   const moveCaretRef = useRef(moveCaret);
   const toggleKeyboardInputRef = useRef(toggleKeyboardInput);
-  useEffect(() => {
+  useInsertionEffect(() => {
     moveCaretRef.current = moveCaret;
     toggleKeyboardInputRef.current = toggleKeyboardInput;
   });
@@ -1813,7 +1766,7 @@ export default function CalculatorScreen() {
   const openLineRef = useRef(openLine);
   const deleteLineRef = useRef(deleteLine);
   const stepLineRef = useRef(stepLine);
-  useEffect(() => {
+  useInsertionEffect(() => {
     selectSampleRef.current = selectSample;
     openLineRef.current = openLine;
     deleteLineRef.current = deleteLine;
@@ -2186,19 +2139,11 @@ export default function CalculatorScreen() {
                   activeSymbol={pinnedUnit ? pinnedUnit.canonical ?? pinnedUnit.text : undefined}
                   categoriesPlacement="below"
                   language={language}
-                  onApply={applyUnitCandidate}
-                  onOpenSearch={() => openUnitPicker("insert")}
+                  onApply={stableApplyUnit}
+                  onOpenSearch={stableOpenUnitSearch}
                   state={unitRail}
                   style={styles.lineTools}
-                  trailing={
-                    /* 進数入力の入口。式が空か10進の整数のときだけ出す（途中式からは基数を読み替えようが無い）。
-                       単位の仲間に見えないよう、進数チップと同じ色の丸いボタンにしている。 */
-                    canStartBaseInput ? (
-                      <Pressable accessibilityLabel={copy.baseInput} onPress={toggleBaseInput} style={({ pressed }) => [styles.baseEntryButton, pressed && styles.pressed]}>
-                        <Text style={styles.baseEntryText}>0x</Text>
-                      </Pressable>
-                    ) : null
-                  }
+                  trailing={baseInputEntry}
                 />
               ) : null}
               {answerUnitSuggestions ? (
@@ -2278,8 +2223,9 @@ export default function CalculatorScreen() {
                 **表示欄をタップしてもここへはフォーカスしない**（ネイティブでキーボードが
                 キーパッドを覆うため。Webだけは物理キーボードのために従来どおり移す）。
                 出すのは編集キー行のキーボードキーだけで、その点灯はここの onFocus/onBlur が決める。 */}
-            <TextInput
+            <HiddenExpressionInput
               ref={expressionInputRef}
+              caret={pendingSelection}
               value={expression}
               onChangeText={(rawText) => {
                 markUserInteraction();
@@ -2305,22 +2251,21 @@ export default function CalculatorScreen() {
                 setNotice("");
               }}
               onSelectionChange={(event) => {
+                // ネイティブでは、フォーカスが無いあいだに届くのはこちらが動かした位置の通知だけ。続けて
+                // 打つと古い位置が遅れて届くので使わない（余計な描画と、キャレットの逆戻りになる）。
+                if (Platform.OS !== "web" && !isKeyboardInputActive) return;
                 const next = event.nativeEvent.selection;
-                setSelection(next);
+                setSelection((current) => (current.start === next.start && current.end === next.end ? current : next));
                 // キャレットが記録した位置から離れたら接頭語の記録を捨てる（戻ってきても復活しない）。
                 // ここだけは無条件に捨てられない——挿入直後の pendingSelection の反映でもこの
                 // ハンドラが呼ばれるので、そのときはまだ有効な記録を消してしまう。
                 setPrefixEntry((current) => (prefixEntryStillValid(current, expression, next) ? current : null));
               }}
-              // 挿入直後だけキャレットを強制する。それ以外は selection を渡さず、
-              // ユーザー自身のカーソル操作（タップ・ドラッグ選択）と競合しないようにする。
-              selection={pendingSelection ?? undefined}
               onSubmitEditing={() => submitCalculation()}
               onFocus={() => setIsKeyboardInputActive(true)}
               onBlur={() => setIsKeyboardInputActive(false)}
               autoCapitalize="none"
               autoCorrect={false}
-              caretHidden
               returnKeyType="done"
               accessibilityLabel={t("expression")}
               style={styles.hiddenExpressionInput}

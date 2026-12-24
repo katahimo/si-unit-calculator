@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as Clipboard from "expo-clipboard";
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 
-import { CaretTextInput } from "@/components/ui/caret-text-input";
+import { ExpressionField } from "@/components/notebooks/expression-field";
 import { NotebookKeypad } from "@/components/notebooks/notebook-keypad";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { LatexView } from "@/components/ui/latex-view";
+import { UnitRail } from "@/components/ui/unit-rail";
 import { type ThemeColorPalette } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
-import { useUnitRail } from "@/hooks/use-unit-rail";
+import { type PinnedUnit, useUnitRail } from "@/hooks/use-unit-rail";
 import { type CalculationNotebook, type CalculationNoteStep, type NotebookLocalConstant } from "@/lib/calculator-store";
 import { type AppLanguage } from "@/lib/i18n";
 import { getLocalConstantFieldSuggestions, getStepFieldSuggestions, mapCombinedSelectionToExpressionRange } from "@/lib/notebook-constant-suggestions";
@@ -19,7 +20,7 @@ import { resolveCalculatorLayout } from "@/lib/calculator-layout";
 import { toHalfWidthAscii } from "@/lib/fullwidth-input";
 import { backspaceInField, insertKeypadText, moveCaretInField } from "@/lib/notebook-keypad";
 import { nextStepNamePatch, stepDisplayTitle } from "@/lib/notebook-step-title";
-import { analyzeExpression, prefixEntryStillValid, replaceExpressionRange, resolvePrefixKeyPress, shouldResetPaletteForKey, type PrefixEntry } from "@/lib/unit-input";
+import { analyzeExpression, prefixEntryStillValid, replaceExpressionRange, resolvePrefixKeyPress, shouldResetPaletteForKey, type ExpressionSegment, type PrefixEntry } from "@/lib/unit-input";
 import { compatibleUnitOptionsFromHints } from "@/lib/unit-options";
 import { type MeasuringStandard, type SavedConstant, type UnitSystem } from "@/lib/units";
 
@@ -35,7 +36,7 @@ const EN_COPY = {
   invalidStepName: "Enter each step as name=expression (e.g. v=v0+a*t), or remove the \"=\" to leave it unnamed.",
   saveFailed: "Could not save. Please try again.",
   noStepsError: "This notebook needs at least one step.",
-  insertConstant: "Insert", insertUnit: "Insert unit", significantDigits: "{count} s.f.",
+  insertConstant: "Insert", insertUnit: "Insert unit", outputUnit: "Display unit", significantDigits: "{count} s.f.",
   notMeasured: "Not measured",
   back: "Back",
   switchTitle: "Unsaved changes",
@@ -56,7 +57,7 @@ const COPY: Record<AppLanguage, Record<keyof typeof EN_COPY, string>> = {
     invalidStepName: "手順は「名前＝式」の形式（例：v=v0+a*t）で入力するか、「＝」を外して名前なしにしてください。",
     saveFailed: "保存できませんでした。もう一度お試しください。",
     noStepsError: "手順が最低1つ必要です。",
-    insertConstant: "挿入", insertUnit: "単位を挿入", significantDigits: "有効{count}桁",
+    insertConstant: "挿入", insertUnit: "単位を挿入", outputUnit: "表示単位", significantDigits: "有効{count}桁",
     notMeasured: "測定値でない",
     back: "戻る",
     switchTitle: "保存していない変更があります",
@@ -75,7 +76,7 @@ const COPY: Record<AppLanguage, Record<keyof typeof EN_COPY, string>> = {
     invalidStepName: "Escribe cada paso como nombre=expresión (por ejemplo, v=v0+a*t), o quita el \"=\" para dejarlo sin nombre.",
     saveFailed: "No se pudo guardar. Inténtalo de nuevo.",
     noStepsError: "Este cuaderno necesita al menos un paso.",
-    insertConstant: "Insertar", insertUnit: "Insertar unidad", significantDigits: "{count} c.s.",
+    insertConstant: "Insertar", insertUnit: "Insertar unidad", outputUnit: "Unidad mostrada", significantDigits: "{count} c.s.",
     notMeasured: "No medido",
     back: "Atrás",
     switchTitle: "Cambios sin guardar",
@@ -94,7 +95,7 @@ const COPY: Record<AppLanguage, Record<keyof typeof EN_COPY, string>> = {
     invalidStepName: "Digite cada etapa como nome=expressão (por exemplo, v=v0+a*t), ou remova o \"=\" para deixar sem nome.",
     saveFailed: "Não foi possível salvar. Tente novamente.",
     noStepsError: "Este caderno precisa de pelo menos uma etapa.",
-    insertConstant: "Inserir", insertUnit: "Inserir unidade", significantDigits: "{count} a.s.",
+    insertConstant: "Inserir", insertUnit: "Inserir unidade", outputUnit: "Unidade de exibição", significantDigits: "{count} a.s.",
     notMeasured: "Não medido",
     back: "Voltar",
     switchTitle: "Alterações não salvas",
@@ -113,7 +114,7 @@ const COPY: Record<AppLanguage, Record<keyof typeof EN_COPY, string>> = {
     invalidStepName: "Gib jeden Schritt als Name=Ausdruck ein (z. B. v=v0+a*t), oder entferne das \"=\", um ihn unbenannt zu lassen.",
     saveFailed: "Speichern fehlgeschlagen. Bitte erneut versuchen.",
     noStepsError: "Dieses Rechenheft braucht mindestens einen Schritt.",
-    insertConstant: "Einfügen", insertUnit: "Einheit einfügen", significantDigits: "{count} sign. Stellen",
+    insertConstant: "Einfügen", insertUnit: "Einheit einfügen", outputUnit: "Anzeigeeinheit", significantDigits: "{count} sign. Stellen",
     notMeasured: "Nicht gemessen",
     back: "Zurück",
     switchTitle: "Nicht gespeicherte Änderungen",
@@ -132,7 +133,7 @@ const COPY: Record<AppLanguage, Record<keyof typeof EN_COPY, string>> = {
     invalidStepName: "Saisissez chaque étape sous la forme nom=expression (par exemple v=v0+a*t), ou retirez le \"=\" pour la laisser sans nom.",
     saveFailed: "Impossible d'enregistrer. Veuillez réessayer.",
     noStepsError: "Ce carnet nécessite au moins une étape.",
-    insertConstant: "Insérer", insertUnit: "Insérer une unité", significantDigits: "{count} chiffres sig.",
+    insertConstant: "Insérer", insertUnit: "Insérer une unité", outputUnit: "Unité affichée", significantDigits: "{count} chiffres sig.",
     notMeasured: "Non mesuré",
     back: "Retour",
     switchTitle: "Modifications non enregistrées",
@@ -202,6 +203,8 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
   // したフィールド」のレールを、別のフィールドにフォーカスが移るまで表示し続ける方式に変える。
   // TextInputのonBlurではもう何もしない（scheduleRailBlurは廃止）。
   const [activeRailKey, setActiveRailKey] = useState<string | null>(null);
+  // 押した単位。その欄（答えなら手順）のすぐ下に、替える候補を出す。式が変わったら無効になる。
+  const [unitMenu, setUnitMenu] = useState<({ kind: "expression"; key: string; expression: string } & PinnedUnit) | { kind: "answer"; stepId: string } | null>(null);
   // 接頭語キーで入れた1文字を「まだ単位を選んでいる途中」として覚える。電卓と同じ扱いで、
   // これが無いと `m` が単体のメートルとして解決され、レールの候補が長さの単位だけになって
   // mA・mV・ms が出てこない（lib/unit-input.ts の resolveActivePrefix の注記）。
@@ -261,6 +264,7 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
     setSyncedNotebookId(notebook.id);
     setUnitOverrides({});
     setActiveRailKey(null);
+    setUnitMenu(null);
     setFieldSelections({});
     setForcedSelection(null);
     setOsKeyboardKey(null);
@@ -297,7 +301,8 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
       (_x, y, _width, height) => {
         const viewport = scrollViewportHeightRef.current;
         if (!viewport) return;
-        const margin = 12;
+        // 欄のすぐ下に出る単位の候補も入るように、余白を多めに取る。
+        const margin = 56;
         if (y + height + margin > viewport) {
           scrollView.scrollTo({ y: scrollOffsetRef.current + y + height + margin - viewport, animated: true });
         } else if (y < 0) {
@@ -411,15 +416,17 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
   // キーパッドが今操作する欄。「最後にフォーカスした欄」（activeRailKey）を id から引き直す。
   // 欄の並びが編集シートで変わって id が消えていれば null になり、キーパッドも出ない。
   const activeField = (() => {
-    if (!activeRailKey) return null;
+    // 単位を押しただけの欄は、キーパッドを出さずに候補だけを開く。
+    const fieldKey = activeRailKey ?? (unitMenu?.kind === "expression" ? unitMenu.key : null);
+    if (!fieldKey) return null;
     // 記号と単位のチップはキーパッドに出す（以前は各欄の直下）。記号は「この欄の式で参照できる
     // 定数・先行手順」、単位は「この欄の値に合う単位」で、どちらも編集シートのレールと同じ関数で求める。
-    if (activeRailKey.startsWith("constant:")) {
-      const index = editableConstants.findIndex((entry) => constantFieldKey(entry.id) === activeRailKey);
+    if (fieldKey.startsWith("constant:")) {
+      const index = editableConstants.findIndex((entry) => constantFieldKey(entry.id) === fieldKey);
       const item = editableConstants[index];
       if (!item) return null;
       return {
-        key: activeRailKey,
+        key: fieldKey,
         name: item.symbol,
         expression: item.expression,
         label: item.symbol.trim() || copy.inputs,
@@ -427,11 +434,11 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
         apply: (next: string) => updateConstant(item.id, { expression: next }),
       };
     }
-    const index = editableSteps.findIndex((entry) => stepFieldKey(entry.id) === activeRailKey);
+    const index = editableSteps.findIndex((entry) => stepFieldKey(entry.id) === fieldKey);
     const step = editableSteps[index];
     if (!step) return null;
     return {
-      key: activeRailKey,
+      key: fieldKey,
       name: step.resultSymbol ?? "",
       expression: step.expression,
       label: stepDisplayTitle(step.title, step.expression) || copy.results,
@@ -459,10 +466,12 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
     ? mapCombinedSelectionToExpressionRange(activeField.name, activeField.expression, railCombinedSelection.start, railCombinedSelection.end)
     : { start: 0, end: 0 };
   const railSelection = { start: railRange.start, end: railRange.end };
+  const pinnedUnit = unitMenu?.kind === "expression" && unitMenu.key === activeField?.key && unitMenu.expression === railExpression ? unitMenu : null;
   const unitRail = useUnitRail({
     analysis: railAnalysis,
     expression: railExpression,
     identifiers: railIdentifiers,
+    pinnedUnit,
     prefixEntry,
     selection: railSelection,
     unitSystem,
@@ -484,6 +493,47 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
     const start = combinedCaret - prefixLength - text.length;
     setPrefixEntry(asPrefix && start >= 0 ? { start, end: start + text.length, prefix: text } : null);
   };
+
+  /** 欄の文字の無い所や数字を押したとき。キャレットを置いてキーパッドを開く。 */
+  const openField = (key: string, position: number) => {
+    const selection = { start: position, end: position };
+    setUnitMenu(null);
+    setPrefixEntry(null);
+    unitRail.reset();
+    setFieldSelections((current) => ({ ...current, [key]: selection }));
+    setForcedSelection({ key, selection });
+    setActiveRailKey(key);
+    // 端末のキーボードを出したまま別の欄へ移ったら、いったん閉じる（要る欄で出し直す）。
+    if (osKeyboardKey && osKeyboardKey !== key) Keyboard.dismiss();
+    // Web は物理キーボードで打つのにフォーカスが要る。
+    if (Platform.OS === "web") inputRefs.current[key]?.focus();
+  };
+
+  /** 式の中の単位を押したとき。同じ単位をもう一度押すと閉じる。 */
+  const toggleExpressionUnit = (key: string, name: string, expression: string, segment: ExpressionSegment) => {
+    if (pinnedUnit && pinnedUnit.key === key && pinnedUnit.start === segment.start) { setUnitMenu(null); return; }
+    unitRail.reset();
+    setPrefixEntry(null);
+    setUnitMenu({ kind: "expression", key, expression, start: segment.start, end: segment.end, text: segment.text, canonical: segment.canonical, isUnknown: segment.kind === "unknown-unit" });
+    const caret = (name ? name.length + 1 : 0) + segment.end;
+    setFieldSelections((current) => ({ ...current, [key]: { start: caret, end: caret } }));
+    // キーパッドを開いていない欄にはキャレットを描かないので、位置も指定しない。
+    if (activeRailKey) {
+      setForcedSelection({ key, selection: { start: caret, end: caret } });
+      setActiveRailKey(key);
+    }
+  };
+
+  const fieldCaret = (key: string, name: string, expression: string) => (activeRailKey === key ? selectionFor(key, name, expression) : null);
+  const fieldRail = (key: string) => (activeField?.key === key && (activeRailKey === key || pinnedUnit) ? (
+    <UnitRail
+      activeSymbol={pinnedUnit ? pinnedUnit.canonical ?? pinnedUnit.text : undefined}
+      categoriesPlacement="below"
+      language={language}
+      onApply={applyRailUnit}
+      state={unitRail}
+    />
+  ) : null);
 
   const handleKeypadInsert = (text: string) => insertIntoActiveField(text);
 
@@ -513,14 +563,17 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
   const applyRailUnit = (symbol: string) => {
     if (!activeField) return;
     const { expression, name } = activeField;
-    const range = railRange.start === railRange.end
+    const range = pinnedUnit ?? (railRange.start === railRange.end
       ? { start: Math.min(unitRail.target.start, expression.length), end: Math.min(unitRail.target.end, expression.length) }
-      : railRange;
-    activeField.apply(replaceExpressionRange(expression, range.start, range.end, symbol));
+      : railRange);
+    const nextExpression = replaceExpressionRange(expression, range.start, range.end, symbol);
+    activeField.apply(nextExpression);
+    // 替えたあとも候補を開いたままにし、続けて選び直せるようにする。
+    if (pinnedUnit) setUnitMenu({ kind: "expression", key: activeField.key, expression: nextExpression, start: range.start, end: range.start + symbol.length, text: symbol, canonical: symbol, isUnknown: false });
     const combinedCaret = (name ? name.length + 1 : 0) + range.start + symbol.length;
     const caretSelection = { start: combinedCaret, end: combinedCaret };
     setFieldSelections((current) => ({ ...current, [activeField.key]: caretSelection }));
-    setForcedSelection({ key: activeField.key, selection: caretSelection });
+    if (activeRailKey) setForcedSelection({ key: activeField.key, selection: caretSelection });
     setPrefixEntry(null);
   };
 
@@ -540,6 +593,7 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
   // `<` `>`。式の先頭と末尾の間でキャレットを動かす（名前側へは入らない）。
   const handleKeypadMoveCaret = (delta: 1 | -1) => {
     if (!activeField) return;
+    setUnitMenu(null);
     const fallback = combinedCaretEnd(activeField.name, activeField.expression);
     const selection = fieldSelections[activeField.key] ?? { start: fallback, end: fallback };
     const next = moveCaretInField(activeField.name, activeField.expression, selection.start, selection.end, delta);
@@ -552,6 +606,7 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
   // ✓（電卓の = の位置）は編集を終えてキーパッドを畳む。
   const handleKeypadKey = (key: string) => {
     if (!activeField) return;
+    setUnitMenu(null);
     if (key === "⌫") { handleKeypadBackspace(); return; }
     if (key === "=") { dismissKeypad(); return; }
     // 演算子・括弧・関数のキーはカテゴリの選択を「候補」へ戻す（電卓と同じ。項が変われば
@@ -578,6 +633,8 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
       Keyboard.dismiss();
       return;
     }
+    // 隠れている入力欄のキャレットを、画面に描いている位置へ合わせてから出す。
+    setForcedSelection({ key: activeField.key, selection: selectionFor(activeField.key, activeField.name, activeField.expression) });
     setOsKeyboardKey(activeField.key);
   };
 
@@ -585,6 +642,7 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
   // （欄がフォーカス中のままだとキャレットだけ点滅し続けて、まだ編集中に見える）。
   const dismissKeypad = () => {
     setActiveRailKey(null);
+    setUnitMenu(null);
     setOsKeyboardKey(null);
     Keyboard.dismiss();
   };
@@ -676,17 +734,23 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
         <Text style={styles.sectionLabel}>{copy.inputs}</Text>
         {notebook.localConstants.length ? (
           <View style={styles.inputCard}>
-            {editableConstants.map((item) => {
+            {editableConstants.map((item, index) => {
               const railKey = constantFieldKey(item.id);
               const isRailForced = forcedSelection?.key === railKey;
               return (
                 <View key={item.id} style={styles.inputRow}>
-                  <CaretTextInput
+                  <ExpressionField
+                    accessibilityLabel={item.symbol.trim() || copy.inputs}
+                    activeUnit={pinnedUnit?.key === railKey ? pinnedUnit : null}
+                    caret={fieldCaret(railKey, item.symbol, item.expression)}
+                    expression={item.expression}
+                    identifiers={getLocalConstantFieldSuggestions(editableConstants, globalConstants, index)}
+                    name={item.symbol}
+                    onPlaceCaret={(position) => openField(railKey, position)}
+                    onPressUnit={(segment) => toggleExpressionUnit(railKey, item.symbol, item.expression, segment)}
                     ref={(node) => { inputRefs.current[railKey] = node; }}
                     showSoftInputOnFocus={osKeyboardKey === railKey}
                     placeholder={copy.constantPlaceholder}
-                    placeholderTextColor={colors.placeholder}
-                    value={formatNameValue(item.symbol, item.expression)}
                     onChangeText={(text) => {
                       // 日本語IMEのままだと全角の ｍ・３ が入る。式として通るよう受け口で半角に揃える。
                       const { name, value } = parseNameValue(toHalfWidthAscii(text));
@@ -697,10 +761,9 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
                     onSelectionChange={(event) => handleSelectionChange(railKey, event.nativeEvent.selection)}
                     selection={isRailForced ? forcedSelection.selection : undefined}
                     editable={!isSaving}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={[styles.inputField, errors[item.id] && styles.inputFieldError]}
+                    style={errors[item.id] ? styles.inputFieldError : undefined}
                   />
+                  {fieldRail(railKey)}
                   {/* 印が付いている定数にだけラベルを出す。付いていない定数にも出すと、
                       定数の数だけ意味の無い行が積まれる（切り替えは編集シート側）。 */}
                   {item.exact ? <Text style={styles.exactBadgeText}>{copy.notMeasured}</Text> : null}
@@ -734,14 +797,24 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
               const { value: displayValue, rawValue: displayRawValue, significantDigits: displayDigits, timeBreakdown: displayTimeBreakdown, error: displayError } =
                 resolveNotebookStepDisplay(result, overrideUnit, unitSystem, locale, stepDigits, resultDigits);
               const stepRailKey = stepFieldKey(result.step.id);
+              // 答えは「数値 + 空白 + 単位」。単位だけを押せるように分ける。
+              const unitStart = displayValue ? displayValue.lastIndexOf(" ") : -1;
+              const displayUnitLabel = displayValue && unitStart >= 0 ? displayValue.slice(unitStart + 1) : "";
+              const isAnswerMenuOpen = unitMenu?.kind === "answer" && unitMenu.stepId === result.step.id;
               return (
                 <View key={result.step.id} style={[styles.resultCard, isFinalStep && result.quantity ? styles.resultCardFinal : null]}>
-                  <CaretTextInput
+                  <ExpressionField
+                    accessibilityLabel={stepDisplayTitle(result.step.title, result.step.expression)}
+                    activeUnit={pinnedUnit?.key === stepRailKey ? pinnedUnit : null}
+                    caret={fieldCaret(stepRailKey, result.step.resultSymbol ?? "", result.step.expression)}
+                    expression={result.step.expression}
+                    identifiers={getStepFieldSuggestions(editableConstants, globalConstants, editableSteps, index)}
+                    name={result.step.resultSymbol ?? ""}
+                    onPlaceCaret={(position) => openField(stepRailKey, position)}
+                    onPressUnit={(segment) => toggleExpressionUnit(stepRailKey, result.step.resultSymbol ?? "", result.step.expression, segment)}
                     ref={(node) => { inputRefs.current[stepRailKey] = node; }}
                     showSoftInputOnFocus={osKeyboardKey === stepRailKey}
                     placeholder={copy.stepPlaceholder}
-                    placeholderTextColor={colors.placeholder}
-                    value={formatNameValue(result.step.resultSymbol ?? "", result.step.expression)}
                     onChangeText={(text) => {
                       const { name, value } = parseNameValue(toHalfWidthAscii(text));
                       // 以前は名前があると問答無用でtitleを記号名(name)に置き換えていたが、それだと
@@ -761,10 +834,8 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
                     onSelectionChange={(event) => handleSelectionChange(stepRailKey, event.nativeEvent.selection)}
                     selection={forcedSelection?.key === stepRailKey ? forcedSelection.selection : undefined}
                     editable={!isSaving}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={styles.resultExpressionInput}
                   />
+                  {fieldRail(stepRailKey)}
                   <View style={styles.resultHeader}>
                     <View style={styles.resultHeaderMain}>
                       <Text style={styles.resultTitle}>{stepDisplayTitle(result.step.title, result.step.expression)}</Text>
@@ -779,7 +850,19 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
                     <Text style={styles.resultError}>{displayError}</Text>
                   ) : (
                     <>
-                      <Text numberOfLines={2} adjustsFontSizeToFit style={styles.resultValue}>{displayValue}</Text>
+                      <Text numberOfLines={2} adjustsFontSizeToFit style={styles.resultValue}>
+                        {displayUnitLabel ? displayValue?.slice(0, unitStart + 1) : displayValue}
+                        {displayUnitLabel ? (
+                          <Text
+                            accessibilityLabel={`${copy.outputUnit} ${displayUnitLabel}`}
+                            accessibilityRole="button"
+                            onPress={() => setUnitMenu(isAnswerMenuOpen ? null : { kind: "answer", stepId: result.step.id })}
+                            style={[styles.resultUnit, isAnswerMenuOpen && styles.resultUnitActive]}
+                          >
+                            {displayUnitLabel}
+                          </Text>
+                        ) : null}
+                      </Text>
                       {/* 丸めたときは丸める前の値と桁数を小さく併記する（電卓の結果カードと同じ）。
                           主表示だけだと「なぜこの桁なのか」が分からず、精度を落として見せている
                           ことにも気付けない。 */}
@@ -799,7 +882,8 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
                       {displayError ? <Text style={styles.resultWarning}>{displayError}</Text> : null}
                     </>
                   )}
-                  {compatibleUnits.length ? (
+                  {/* 単位の付かない答え（割合など）には押す所が無いので、候補を出したままにする。 */}
+                  {compatibleUnits.length && (isAnswerMenuOpen || !displayUnitLabel) ? (
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.unitRail}>
                       <Pressable onPress={() => applyUnitOverride(result.step.id, "")} style={({ pressed }) => [styles.unitChip, !effectiveUnit && styles.unitChipActive, pressed && styles.pressed]}>
                         <Text style={[styles.unitChipText, !effectiveUnit && styles.unitChipTextActive]}>{copy.si}</Text>
@@ -832,7 +916,7 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
 
       {/* 値欄のキーパッド。保存バーより下（画面の一番下）に置き、電卓と同じく親指の届く位置で打てる
           ようにする。OS のキーボードを出している間は上段だけ残り、キーボードの直上に付く。 */}
-      {activeField ? (
+      {activeField && activeRailKey ? (
         <NotebookKeypad
           language={language}
           layout={keyboardLayout}
@@ -844,7 +928,6 @@ export function NotebookDetail({ language, locale, unitSystem, measuringStandard
           onKey={handleKeypadKey}
           onInsert={handleKeypadInsert}
           onPrefix={handleKeypadPrefix}
-          onApplyUnit={applyRailUnit}
           onMoveCaret={handleKeypadMoveCaret}
           onToggleOsKeyboard={toggleOsKeyboard}
           onDismiss={dismissKeypad}
@@ -900,7 +983,6 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   formulaExplanation: { color: colors.muted, fontSize: 12, lineHeight: 17, marginBottom: 4 },
   inputCard: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 16, borderWidth: 1, gap: 10, padding: 13 },
   inputRow: { gap: 4 },
-  inputField: { backgroundColor: colors.background, borderColor: colors.border, borderRadius: 10, borderWidth: 1, color: colors.foreground, fontFamily: mono, fontSize: 15, minHeight: 42, paddingHorizontal: 12 },
   inputFieldError: { borderColor: colors.errorBorder },
   inputError: { color: colors.error, fontSize: 11, lineHeight: 15 },
   // 「測定値でない」の読み取り専用ラベル。有効数字がその桁で出る理由をこの画面で読めるようにする
@@ -909,16 +991,14 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   resultsList: { gap: 10 },
   resultCard: { backgroundColor: colors.primarySurface, borderColor: colors.primaryBorder, borderRadius: 16, borderWidth: 1, padding: 13 },
   resultCardFinal: { borderColor: colors.primary, borderWidth: 2 },
-  resultHeader: { alignItems: "flex-start", flexDirection: "row", justifyContent: "space-between" },
+  resultHeader: { alignItems: "flex-start", flexDirection: "row", justifyContent: "space-between", marginTop: 8 },
   resultHeaderMain: { flex: 1, paddingRight: 8 },
   resultTitle: { color: colors.foreground, fontSize: 13, fontWeight: "800" },
   copyButton: { alignItems: "center", height: 26, justifyContent: "center", width: 30 },
+  resultUnit: { backgroundColor: colors.surface, color: colors.primary },
+  resultUnitActive: { backgroundColor: colors.primaryFill, color: colors.onPrimary },
   resultValue: { color: colors.primaryStrong, fontFamily: mono, fontSize: 24, fontWeight: "700", marginTop: 4 },
   resultRawValue: { color: colors.muted, fontFamily: mono, fontSize: 11, fontWeight: "600", marginTop: 1 },
-  // 手順の式欄。以前は12pxの文字に下線だけで、入力欄と分からないうえ**当たり判定も文字の高さ
-  // （約20px）しか無く**、行の余白をタップしても何も起きなかった（実機で「薄い文字を狙って押すと
-  // やっと入力できた」と報告された）。定数欄と同じ枠付き・高さ42の箱にして、行全体を押せる欄にする。
-  resultExpressionInput: { backgroundColor: colors.background, borderColor: colors.border, borderRadius: 10, borderWidth: 1, color: colors.foreground, fontFamily: mono, fontSize: 14, marginBottom: 8, minHeight: 42, paddingHorizontal: 12 },
   resultError: { color: colors.error, fontSize: 12, lineHeight: 17, marginTop: 4 },
   resultWarning: { color: colors.warning, fontSize: 11, lineHeight: 15, marginTop: 4 },
   resultReferenceHint: { color: colors.muted, fontSize: 10, marginTop: 5 },

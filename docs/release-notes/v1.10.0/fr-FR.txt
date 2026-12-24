@@ -1,0 +1,7 @@
+La calculatrice est maintenant une feuille avec un calcul par ligne. Modifiez une ligne : celles qui l'utilisent sont recalculées. Avec #1, #2…, reprenez le résultat d'une ligne dans une autre.
+
+Touchez une unité, dans l'expression ou le résultat, pour en choisir une autre, y compris dans les carnets.
+
+Les erreurs d'unité s'affichent sous l'expression. Les touches suivent l'ordre d'une calculatrice scientifique.
+
+Les numéros de ligne remplacent a1, a2…

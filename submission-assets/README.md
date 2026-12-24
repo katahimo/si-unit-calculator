@@ -13,7 +13,7 @@
 
 | パス | 内容 |
 |---|---|
-| `screenshots/` | ストア掲載用スクリーンショット。**6言語（en / ja / es / pt-BR / de / fr）・各18枚**。すべて 1080×1800px |
+| `screenshots/` | ストア掲載用スクリーンショット。**6言語（en / ja / es / pt-BR / de / fr）・各18枚**。すべて 1080×2160px |
 | `store/play-store-icon-512.png` | Playのストアアイコン（512×512・不透明） |
 | `store/play-feature-graphic-<lang>-1024x500.png` | Playのフィーチャーグラフィック（1024×500・不透明）を**6言語ぶん**。要素は中央712px以内の安全域に収めてある。`scripts/generate-feature-graphic.mjs` で再生成する |
 
@@ -21,10 +21,10 @@
 
 | ファイル | 中身 |
 |---|---|
-| `01-calc-basic` | `5cm + 1mm` → 単位チップで `5.1 cm` |
-| `02-dimension-error` | `5m + 1kg` の次元不一致エラー |
+| `01-calc-basic` | 3行の計算。`(500m + 1km) ÷ 1min` の答えの単位を押し、`km/h` に替えた直後 |
+| `02-dimension-error` | `3m + 2kg` を打っている途中。`=` を押す前に、式のすぐ下へ理由が出る |
 | `03-speed` | `100km / 2h` → `13.888… m/s`（SI基準） |
-| `03-compare-units` | 同じ式で単位比較表を展開した状態。**比較表は 2026-12-24 に廃止。次に掲載画像を出すときは、下の並びからも外して別のカットに替える** |
+| `03-linked-lines` | 5行の計算。定数 `R` の定義、行番号での参照（`#3 × 3m` → `58.8 J`） |
 | `04-number-base` | `1024 * 3` の結果を `DEC/BIN/OCT/HEX` の HEX（`0xC00`）で表示 |
 | `05-library-grid` | 計算ノートのカテゴリグリッド（最上位9枚・194件）＋検索欄 |
 | `06-notebook-list` | ノート一覧（開くカテゴリは言語ごとに違う。下の表を参照） |
@@ -38,24 +38,11 @@
 | `14-exam-samples` | サンプルシートを開き、**言語ごとのラベルで出る電気のタブ**を選んだ状態（日・独・英は資格・試験の名前入り） |
 | `15-prefix-cancel` | `4.7kΩ × 2mA` → `9.4 V`（k と m が打ち消える） |
 | `16-ohms-law` | `1kΩ × 1mA` → `1 V`（**アイコン・フィーチャーグラフィック・短い説明と同じ式**） |
-| `17-significant-figures` | `12V / 4.7kΩ` で単位チップ `A` を選んでから科学表記に切り替え、`≈ 2.6 × 10⁻³ A` と `0.002553191489 A · 2 s.f.` が並んだ状態 |
+| `17-significant-figures` | 4行を有効数字に切り替えた状態。`12V ÷ 4.7kΩ` は `≈ 2.6 mA`（掲載文と同じ式） |
 
 10〜13番は 2026-09-06 に追加したカット（PR #42 の厳密値表示と PR #48 のノート検索）。
 14・15番は 2026-09-08 に追加（言語ごとのターゲットに合わせた掲載用）。
 16番は 2026-09-11、17番は 2026-09-12 に追加。
-
-**17番は「丸めた」ではなく「あなたが打った精度はここまで」を見せる1枚。** 丸めた値の下に
-**丸める前の値と桁数**が残っているのが要点で、ここが写っていないとただの科学表記に見える。
-掲載文の有効数字の節（2026-09-12に全言語へ追加）と同じ式にしてあるので、文章と画像が一致する。
-
-**撮る前に単位チップの `A` を明示的に押すこと（2026-09-13）。** 既定のままだと表示単位の自動選択が
-`mA` を選び、科学表記にしても指数が0のままなので `≈ 2.6 mA` としか出ない
-（**2026-09-15から指数0のときは `× 10⁰` を付けない**ので、以前のように `2.6 × 10⁰ mA` とも出ない）。
-丸めたことは分かるが「なぜ科学表記にしたのか」が絵から伝わらない。
-`A` を選ぶと `≈ 2.6 × 10⁻³ A` になり、指数が仕事をしているのが一目で分かる。
-**`SI` チップでは駄目**——あれは `targetUnit` を空にするだけで、空のときは自動選択が働いて `mA` に戻る
-（`lib/display-unit.ts` の優先順）。なお `A` にすると値の分母が1000を超えて厳密値が見つからなくなるため、
-`Exact` チップは消えて `Decimal` / `10ⁿ` の2つになる（想定どおり）。
 
 **15 と 16 は似て見えるが役割が違う。** 16 はアイコン・図版・短い説明に出てくるのと**同じ式**で、
 ストアで「アイコン → フィーチャーグラフィック → スクショ」と見ていく導線に同じ計算を3回置くためのもの
@@ -88,12 +75,14 @@ Play のスマートフォン用スクリーンショットは**最大8枚**で�
 
 | 言語 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| en | 01-calc-basic | 02-dimension-error | 17-significant-figures | 03-compare-units | 14-exam-samples | 05-library-grid | 07-notebooks-tab | 16-ohms-law |
-| ja | 16-ohms-law | 02-dimension-error | 14-exam-samples | 06-notebook-list | 07-notebooks-tab | 01-calc-basic | 17-significant-figures | 05-library-grid |
-| de | 16-ohms-law | 02-dimension-error | 14-exam-samples | 06-notebook-list | 07-notebooks-tab | 01-calc-basic | 05-library-grid | 17-significant-figures |
-| es | 02-dimension-error | 14-exam-samples | 01-calc-basic | 07-notebooks-tab | 16-ohms-law | 05-library-grid | 03-compare-units | 17-significant-figures |
-| pt-BR | 01-calc-basic | 02-dimension-error | 14-exam-samples | 07-notebooks-tab | 16-ohms-law | 05-library-grid | 03-compare-units | 17-significant-figures |
-| fr | 01-calc-basic | 02-dimension-error | 14-exam-samples | 07-notebooks-tab | 05-library-grid | 03-compare-units | 17-significant-figures | 16-ohms-law |
+| en | 01-calc-basic | 02-dimension-error | 03-linked-lines | 17-significant-figures | 14-exam-samples | 07-notebooks-tab | 05-library-grid | 16-ohms-law |
+| ja | 16-ohms-law | 02-dimension-error | 03-linked-lines | 14-exam-samples | 07-notebooks-tab | 01-calc-basic | 17-significant-figures | 05-library-grid |
+| de | 16-ohms-law | 02-dimension-error | 03-linked-lines | 14-exam-samples | 07-notebooks-tab | 01-calc-basic | 17-significant-figures | 05-library-grid |
+| es | 02-dimension-error | 03-linked-lines | 14-exam-samples | 01-calc-basic | 07-notebooks-tab | 17-significant-figures | 05-library-grid | 16-ohms-law |
+| pt-BR | 01-calc-basic | 02-dimension-error | 03-linked-lines | 14-exam-samples | 07-notebooks-tab | 16-ohms-law | 17-significant-figures | 05-library-grid |
+| fr | 01-calc-basic | 02-dimension-error | 03-linked-lines | 14-exam-samples | 07-notebooks-tab | 17-significant-figures | 05-library-grid | 16-ohms-law |
+
+`03-linked-lines` は 2026-12-24 に追加し、全言語で上位に入れた（行の参照と再計算は、他の電卓に無い動作のため）。
 
 考え方: **独語と日本語は「桁を落とす痛み」が言語化されている層**（Zehnerpotenzen / 電験・電工）なので
 接頭語の打ち消しと次元エラーを先に出す。**西語は減点が採点基準に明文化されている**ので次元エラーが最初。
@@ -215,11 +204,14 @@ npx expo export --platform web
 ### スクリーンショット
 
 ```sh
-node scripts/capture-submission-assets.mjs                  # 6言語 × 18枚 = 108枚（30分ほどかかる）
+node scripts/capture-submission-assets.mjs                  # 6言語 × 18枚 = 108枚（6言語を並べて撮り、3分ほど）
 node scripts/capture-submission-assets.mjs --lang de,fr
 node scripts/capture-submission-assets.mjs --lang ja --only 10-exact-fraction,13-notebook-search
 node scripts/capture-submission-assets.mjs --headed         # 目視デバッグ
 ```
+
+ブラウザーは固定プロファイルで1回だけ起動する（一時プロファイルは Windows アカウントのロックの原因になる）。
+書き出し先が `dist/` でないときは `CAPTURE_DIST` で指定する。
 
 **言語を足したら `LABELS` と `NOTEBOOK_TARGETS` の両方に足すこと。** `LABELS` だけだと
 `NOTEBOOK_TARGETS[lang]` が undefined になり、ノート系カット（06・07）が黙って
@@ -252,11 +244,7 @@ node scripts/generate-feature-graphic.mjs --lang de
 
 `dist/` を配信する簡易HTTPサーバ（拡張子なしのパスを `.html` へフォールバックさせる。
 `/pro` のようなパスを直接開くと expo-router がURLと一致せず404画面になるため）を内蔵している。
-Chromium は `/opt/pw-browsers/chromium`（`CHROMIUM_PATH` で上書き可）が**存在すれば**
-`executablePath` で明示して使う（playwrightパッケージが期待するリビジョン番号と、この環境に
-置かれているブラウザの番号が違うため）。**そのパスが無い環境ではPlaywrightの既定のブラウザに
-フォールバックする**ので、素の開発機では先に `npx playwright install chromium` を実行するか、
-`CHROMIUM_PATH` で自前のChromiumを指すこと。録画スクリプトも同じ規則。
+`scripts/generate-feature-graphic.mjs` の Chromium は `CHROMIUM_PATH` で指定できる。
 
 ### Play Console へ反映する（`scripts/push-play-listing.mjs`）
 

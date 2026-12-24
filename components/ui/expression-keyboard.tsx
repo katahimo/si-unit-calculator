@@ -1,4 +1,6 @@
-import { memo, useMemo, useState, type ReactNode } from "react";
+// 画面の中で最も多く作り直される部品なので、className を使わないこのファイルでは NativeWind の包みを外す。
+/** @jsxImportSource react */
+import { memo, type Ref, useCallback, useImperativeHandle, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { IconSymbol } from "@/components/ui/icon-symbol";
@@ -155,6 +157,126 @@ export const ExpressionKeyboard = memo(function ExpressionKeyboard({
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors, layout), [colors, layout]);
   const copy = COPY[language];
+
+  // 式を書き換えるキーは、必ず InputGate を通して1つずつ処理する。親が渡す関数は最新のものを ref で呼ぶ。
+  const gateRef = useRef<InputGateHandle>(null);
+  const actionsRef = useRef({ onInsert, onKey, onMoveCaret, onPrefix, onStep: recall?.onStep });
+  useInsertionEffect(() => {
+    actionsRef.current = { onInsert, onKey, onMoveCaret, onPrefix, onStep: recall?.onStep };
+  });
+  const queueKey = useCallback((key: string) => gateRef.current?.run(() => actionsRef.current.onKey(key)), []);
+  const queueInsert = useCallback((text: string) => gateRef.current?.run(() => actionsRef.current.onInsert(text)), []);
+  const queuePrefix = useCallback((prefix: string) => gateRef.current?.run(() => actionsRef.current.onPrefix(prefix)), []);
+  const queueCaret = (delta: 1 | -1) => gateRef.current?.run(() => actionsRef.current.onMoveCaret(delta));
+  const queueStep = (direction: "older" | "newer") => gateRef.current?.run(() => actionsRef.current.onStep?.(direction));
+
+  const caretKey = { colors, isWide: !caretRowLeading, styles };
+
+  return (
+    <View style={style}>
+      <InputGate ref={gateRef} />
+      {/* カーソルキーは式の側（最上段）にまとめる。文字を入れるキーと混ぜると、数字を打つ指が当たる。 */}
+      <View style={styles.caretRow}>
+        {caretRowLeading ? <View style={styles.caretRowLeading}>{caretRowLeading}</View> : null}
+        {recall ? <CaretKey {...caretKey} disabled={!recall.canGoOlder} icon="chevron.up" label={copy.recallOlder} onPress={() => queueStep("older")} /> : null}
+        {recall ? <CaretKey {...caretKey} disabled={!recall.canGoNewer} icon="chevron.down" label={copy.recallNewer} onPress={() => queueStep("newer")} /> : null}
+        <CaretKey {...caretKey} disabled={caretAtStart} icon="chevron.left" label={copy.caretLeft} onPress={() => queueCaret(-1)} />
+        <CaretKey {...caretKey} disabled={caretAtEnd} icon="chevron.right" label={copy.caretRight} onPress={() => queueCaret(1)} />
+        {caretRowTrailing}
+      </View>
+      {/* カーソルが式の端に来るたびに上の行の無効・有効が変わる。パネルまで描き直さないよう分けてある。 */}
+      <KeyboardPanels
+        activePrefix={activePrefix}
+        colors={colors}
+        constantActions={constantActions}
+        constants={constants}
+        copy={copy}
+        isOsKeyboardActive={isOsKeyboardActive}
+        layout={layout}
+        onInsert={queueInsert}
+        onPrefix={queuePrefix}
+        onToggleOsKeyboard={onToggleOsKeyboard}
+        onToolChange={onToolChange}
+        panelsDisabled={panelsDisabled}
+        styles={styles}
+        tool={tool}
+        unitPanel={unitPanel}
+      />
+      {aboveKeypad}
+      <KeypadGrid colors={colors} copy={copy} isKeyDisabled={isKeyDisabled} onKey={queueKey} styles={styles} />
+    </View>
+  );
+});
+
+type CaretKeyProps = {
+  colors: ThemeColorPalette;
+  disabled: boolean;
+  icon: "chevron.up" | "chevron.down" | "chevron.left" | "chevron.right";
+  isWide: boolean;
+  label: string;
+  onPress: () => void;
+  styles: ReturnType<typeof createStyles>;
+};
+
+function CaretKey({ colors, disabled, icon, isWide, label, onPress, styles }: CaretKeyProps) {
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      disabled={disabled}
+      hitSlop={2}
+      onPress={onPress}
+      style={({ pressed }) => [styles.caretMoveKey, isWide && styles.caretMoveKeyWide, disabled && styles.keyDisabled, pressed && styles.keyPressed]}
+    >
+      <IconSymbol name={icon} size={20} color={colors.caret} />
+    </Pressable>
+  );
+}
+
+type InputGateHandle = { run: (task: () => void) => void };
+
+/**
+ * キーの処理を1つずつ順に行う門。前のキーの結果が画面に反映されるまで、次のキーを待たせる。
+ *
+ * キーの処理は「いまの式」を描画のときの値から読む。続けて打つと、反映の前に次のキーが届いて古い式を元に
+ * 書き換え、直前の1文字が消える（実機で `12345678` が `134678` になった）。処理と同じタイミングで `turn` を
+ * 進め、それが画面に出たら反映済みと見なす。キーボード本体を描き直さないよう、state はここに閉じる。
+ */
+function InputGate({ ref }: { ref: Ref<InputGateHandle> }) {
+  const [turn, setTurn] = useState(0);
+  const latestTurnRef = useRef(0);
+  const isBusyRef = useRef(false);
+  const queueRef = useRef<(() => void)[]>([]);
+  const start = useCallback((task: () => void) => {
+    isBusyRef.current = true;
+    latestTurnRef.current += 1;
+    setTurn(latestTurnRef.current);
+    task();
+  }, []);
+  useImperativeHandle(ref, () => ({
+    run: (task) => {
+      if (isBusyRef.current) queueRef.current.push(task);
+      else start(task);
+    },
+  }), [start]);
+  useLayoutEffect(() => {
+    if (turn !== latestTurnRef.current) return;
+    isBusyRef.current = false;
+    const next = queueRef.current.shift();
+    if (next) start(next);
+  }, [start, turn]);
+  return null;
+}
+
+type KeyboardPanelsProps = Pick<Props, "activePrefix" | "constantActions" | "constants" | "isOsKeyboardActive" | "layout" | "onInsert" | "onPrefix" | "onToggleOsKeyboard" | "onToolChange" | "panelsDisabled" | "tool" | "unitPanel"> & {
+  colors: ThemeColorPalette;
+  copy: Record<keyof typeof EN_COPY, string>;
+  styles: ReturnType<typeof createStyles>;
+};
+
+/** 開いているパネルとツール行。 */
+const KeyboardPanels = memo(function KeyboardPanels({
+  activePrefix, colors, constantActions, constants, copy, isOsKeyboardActive, layout, onInsert, onPrefix, onToggleOsKeyboard, onToolChange, panelsDisabled, styles, tool, unitPanel,
+}: KeyboardPanelsProps) {
   const [symbolGroupId, setSymbolGroupId] = useState<FormulaCharacterGroupId>(FORMULA_CHARACTER_GROUPS[0].id);
   // 英字パネルの ⇧。**1文字ぶんではなく固定のトグル**——`MPa`・`kWh`・`GPa` のように大文字が
   // 続く単位記号が多く、1文字ごとに戻ると押し直しになる（実機で指摘された）。
@@ -351,29 +473,8 @@ export const ExpressionKeyboard = memo(function ExpressionKeyboard({
     );
   };
 
-  const renderCaretKey = (icon: "chevron.up" | "chevron.down" | "chevron.left" | "chevron.right", label: string, disabled: boolean, onPress: () => void) => (
-    <Pressable
-      accessibilityLabel={label}
-      disabled={disabled}
-      hitSlop={2}
-      onPress={onPress}
-      style={({ pressed }) => [styles.caretMoveKey, !caretRowLeading && styles.caretMoveKeyWide, disabled && styles.keyDisabled, pressed && styles.keyPressed]}
-    >
-      <IconSymbol name={icon} size={20} color={colors.caret} />
-    </Pressable>
-  );
-
   return (
-    <View style={style}>
-      {/* カーソルキーは式の側（最上段）にまとめる。文字を入れるキーと混ぜると、数字を打つ指が当たる。 */}
-      <View style={styles.caretRow}>
-        {caretRowLeading ? <View style={styles.caretRowLeading}>{caretRowLeading}</View> : null}
-        {recall ? renderCaretKey("chevron.up", copy.recallOlder, !recall.canGoOlder, () => recall.onStep("older")) : null}
-        {recall ? renderCaretKey("chevron.down", copy.recallNewer, !recall.canGoNewer, () => recall.onStep("newer")) : null}
-        {renderCaretKey("chevron.left", copy.caretLeft, caretAtStart, () => onMoveCaret(-1))}
-        {renderCaretKey("chevron.right", copy.caretRight, caretAtEnd, () => onMoveCaret(1))}
-        {caretRowTrailing}
-      </View>
+    <>
       {renderPanel()}
       {/* ツール行はパネルの入口だけに絞る。 */}
       <View style={styles.toolRow}>
@@ -405,9 +506,7 @@ export const ExpressionKeyboard = memo(function ExpressionKeyboard({
           </Pressable>
         ) : null}
       </View>
-      {aboveKeypad}
-      <KeypadGrid colors={colors} copy={copy} isKeyDisabled={isKeyDisabled} onKey={onKey} styles={styles} />
-    </View>
+    </>
   );
 });
 

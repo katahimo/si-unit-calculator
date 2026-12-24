@@ -11,27 +11,28 @@
 //   node scripts/capture-submission-assets.mjs --lang ja --only 10-exact-fraction,11-exact-pi
 //   node scripts/capture-submission-assets.mjs --headed   # 目視デバッグ用
 //
-// フェーズ2（デモ動画）から再利用できるよう、サーバ起動とブラウザ準備は
-// startDistServer() / withAppPage() として export してある。
+// 書き出し先が dist/ でないときは CAPTURE_DIST で指定する。
 import { createServer } from "node:http";
 import { createReadStream, existsSync, mkdirSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const DIST = join(ROOT, "dist");
+const DIST = process.env.CAPTURE_DIST ? resolve(process.env.CAPTURE_DIST) : join(ROOT, "dist");
 const OUT_DIR = join(ROOT, "submission-assets", "screenshots");
 
-// 既存素材と同じ 1080×1800px。CSS 側は 540×900 で、deviceScaleFactor 2 で 2 倍に伸ばす
-// （既存の en-01-calc-basic.png と同じ文字サイズ・同じ折り返しになる組み合わせ）。
-const VIEWPORT = { width: 540, height: 900 };
-const SCALE = 2;
+// 1080×2160px。CSS 側は実機に近い 360×720 で、掲載ページの縮小表示でも式が読める大きさになる。
+// 縦横比 2:1 は Play のスマートフォン用画像の上限。
+const VIEWPORT = { width: 360, height: 720 };
+const SCALE = 3;
 
-// この環境の Chromium は /opt/pw-browsers/chromium（symlink）に置かれていて、
-// playwright パッケージが期待するリビジョンとは番号が違う。symlink があればそれを使う。
-const CHROMIUM_PATH = process.env.CHROMIUM_PATH ?? "/opt/pw-browsers/chromium";
+// **固定のプロファイルで1回だけ起動する。** Windows の Chromium は新しいプロファイルで起動するたびに
+// 空のパスワードでログオンを試し、続くとアカウントがロックされる。
+const PROFILE_DIR = process.env.CAPTURE_PROFILE_DIR ?? join(homedir(), "AppData", "Local", "headless-browser-profile", "chrome");
+const LANGUAGE_KEY = "si-unit-calculator.language.v1";
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -51,7 +52,7 @@ const MIME = {
 
 // expo-router の静的書き出しは `/pro` を `pro.html` として出す。拡張子なしのパスを
 // そのまま返すと 404 画面になるので、`.html` へフォールバックさせる。
-export function startDistServer(root = DIST) {
+function startDistServer(root = DIST) {
   if (!existsSync(root)) {
     throw new Error(`dist が見つかりません: ${root}\n先に \`npx expo export --platform web\` を実行してください。`);
   }
@@ -89,8 +90,8 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // ---------------------------------------------------------------- 画面操作の共通部品
 
 // 画面から拾う文言。**すべてアプリのCOPYからそのまま写したもの**で、ここで訳し直さないこと
-// （lib/global-settings.tsx の calculator（=アプリ名 UnitCalc・全言語共通） / notebook / constants / settings / language / expression /
-// result、app/(tabs)/index.tsx の decimalForm / exactForm / samples、
+// （lib/global-settings.tsx の calculator（=アプリ名 UnitCalc・全言語共通） / notebook / constants / settings / language / expression、
+// app/(tabs)/index.tsx の submitKey / outputUnit / significantForm / exactForm / samples、
 // app/(tabs)/constants.tsx の notebookSearch、app/(tabs)/pro.tsx の previewNote）。
 // electricCategory は lib/sample-calculations.ts の "electric" カテゴリのラベル。旧 "exam" タブは
 // 2026-09-21 にここへ統合したので、**資格・試験の名前が入るのはそれが本当に電気の試験である言語だけ**
@@ -99,12 +100,10 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const LABELS = {
   en: {
     expression: "Expression",
-    result: "Result",
-    // 入力欄の右の確定ボタン（2026-09-22に `=` からアイコンへ変えたので、ラベルは
-    // `copy.saveCalculation`。カードの見出し `result` とは別物）。
     submit: "Equals",
-    decimalForm: "Decimal",
     exactForm: "Exact",
+    outputUnit: "Display unit",
+    significantForm: "Significant figures",
     scientificForm: "Scientific notation",
     samples: "Examples",
     electricCategory: "Electricity & exams",
@@ -119,10 +118,10 @@ const LABELS = {
   },
   ja: {
     expression: "式",
-    result: "結果",
     submit: "計算",
-    decimalForm: "小数",
     exactForm: "分数・π",
+    outputUnit: "表示単位",
+    significantForm: "有効数字",
     scientificForm: "科学表記",
     samples: "サンプル",
     electricCategory: "電気（電験・電工）",
@@ -136,10 +135,10 @@ const LABELS = {
   },
   es: {
     expression: "Expresión",
-    result: "Resultado",
     submit: "Calcular",
-    decimalForm: "Decimal",
     exactForm: "Exacto",
+    outputUnit: "Unidad mostrada",
+    significantForm: "Cifras significativas",
     scientificForm: "Notación científica",
     samples: "Ejemplos",
     electricCategory: "Electricidad",
@@ -153,10 +152,10 @@ const LABELS = {
   },
   "pt-BR": {
     expression: "Expressão",
-    result: "Resultado",
     submit: "Calcular",
-    decimalForm: "Decimal",
     exactForm: "Exato",
+    outputUnit: "Unidade de exibição",
+    significantForm: "Algarismos significativos",
     scientificForm: "Notação científica",
     samples: "Exemplos",
     electricCategory: "Eletricidade",
@@ -170,10 +169,10 @@ const LABELS = {
   },
   de: {
     expression: "Ausdruck",
-    result: "Ergebnis",
     submit: "Berechnen",
-    decimalForm: "Dezimal",
     exactForm: "Exakt",
+    outputUnit: "Anzeigeeinheit",
+    significantForm: "Signifikante Stellen",
     scientificForm: "Wissenschaftliche Notation",
     samples: "Beispiele",
     electricCategory: "Elektrotechnik & Prüfung",
@@ -187,10 +186,10 @@ const LABELS = {
   },
   fr: {
     expression: "Expression",
-    result: "Résultat",
     submit: "Calculer",
-    decimalForm: "Décimal",
     exactForm: "Exact",
+    outputUnit: "Unité affichée",
+    significantForm: "Chiffres significatifs",
     scientificForm: "Notation scientifique",
     samples: "Exemples",
     electricCategory: "Électricité",
@@ -221,28 +220,12 @@ async function openTab(page, label) {
   await sleep(700);
 }
 
-// 設定画面の「言語」セクションを開く。折りたたみなので、開かないと選択肢が出ない。
-async function openLanguageSection(page, lang) {
-  const titles = [LABELS.en.languageSection, LABELS[lang].languageSection].map(escapeRegExp);
-  await page.getByText(new RegExp(`^(${titles.join("|")})$`)).first().click();
-  await sleep(500);
-}
-
-async function setLanguage(page, lang) {
-  // ブラウザのロケールで既にその言語になっていることもあるが、resolveDeviceLanguage 任せに
-  // せず必ずアプリ内の設定画面から明示的に選ぶ（撮影言語を取り違えないため）。
-  await openTab(page, LABELS[lang].tabs.settings);
-  await openLanguageSection(page, lang);
-  await page.getByRole("radio", { name: new RegExp(`: ${escapeRegExp(LABELS[lang].languageOption)}$`) }).first().click();
-  await sleep(1500);
-}
-
 // 入力欄は 1×1・opacity:0 の隠し TextInput（見た目は色分けしたトークン列が担当する）。
 // **fill() ではなく pressSequentially() で打つこと。** fill() は値だけ入れて選択範囲の
 // イベントを飛ばさないので `selection` state が初期値 0 のまま残り、アプリが自前で描く
 // キャレットが**式の先頭**に出た状態で写る（実機で打ち終わった直後の絵は末尾）。
 async function typeExpression(page, lang, text) {
-  const input = page.getByLabel(LABELS[lang].expression).first();
+  const input = page.locator(`input[aria-label="${LABELS[lang].expression}"]`).first();
   await input.click();
   await input.fill("");
   await input.pressSequentially(text);
@@ -250,6 +233,33 @@ async function typeExpression(page, lang, text) {
   // 飛ばず、`selection` state が1文字ぶん遅れる（`12V / 4.7kΩ` のキャレットが `4.7k|Ω` に出る）。
   // End キーは本物のキーイベントなので、これで末尾へ寄せてから撮る。
   await input.press("End");
+  await expectInput(input, text);
+  await sleep(300);
+}
+
+// 並べて撮ると負荷で文字が抜けることがある。違っていれば落として、カットごと撮り直す。
+async function expectInput(input, expression) {
+  await sleep(200);
+  const actual = await input.inputValue();
+  if (actual !== expression) throw new Error(`入力が崩れた: ${expression} → ${actual}`);
+}
+
+// 過去の行を並べた状態を作る。確定した行に続けて打つと次の行が始まるので、fill() で消さずに打つ。
+async function addLines(page, lang, expressions) {
+  const input = page.locator(`input[aria-label="${LABELS[lang].expression}"]`).first();
+  for (const expression of expressions) {
+    await input.focus();
+    await input.pressSequentially(expression, { delay: 20 });
+    await expectInput(input, expression);
+    await submitExpression(page, lang);
+  }
+}
+
+// 答えの単位を押して候補を開き、別の単位を選ぶ。候補は開いたまま写る。
+async function chooseAnswerUnit(page, lang, from, to) {
+  await page.getByLabel(`${LABELS[lang].outputUnit} ${from}`, { exact: true }).last().click();
+  await sleep(400);
+  await page.getByLabel(new RegExp(`^${escapeRegExp(to)} `)).first().click();
   await sleep(500);
 }
 
@@ -286,27 +296,34 @@ async function shoot(page, lang, name) {
 
 const SHOTS = [
   {
+    // 掲載文の1つ目の例。答えの単位を押して選び直した直後で、候補が開いている。
     name: "01-calc-basic",
     run: async (page, lang) => {
       await openTab(page, LABELS[lang].tabs.calculator);
-      await typeExpression(page, lang, "5cm + 1mm");
-      await submitExpression(page, lang);
+      await addLines(page, lang, ["5cm + 1mm", "2kg × 9.8m/s²", "(500m + 1km) ÷ 1min"]);
+      await chooseAnswerUnit(page, lang, "m/s", "km/h");
       await blurInputs(page);
-      // 既定の表示単位は空（SI）なので `0.051 m` になる。結果カードの単位チップで cm に
-      // 切り替え、「単位チップ 1 タップで読みたい単位に変わる」ことが分かる構図にする。
-      // exact 必須。単位挿入レールのチップは aria-label が「cm センチメートル」で、
-      // 部分一致だと（メートル法既定の端末では先頭に cm が来るので）そちらを押して
-      // 式が「cm5cm + 1mm」になる。結果カードのチップは記号そのものがラベル。
-      await page.getByLabel("cm", { exact: true }).first().click();
-      await sleep(500);
     },
   },
   {
+    // `=` を押す前に、式のすぐ下へ理由が出る。
     name: "02-dimension-error",
     run: async (page, lang) => {
       await openTab(page, LABELS[lang].tabs.calculator);
-      await typeExpression(page, lang, "5m + 1kg");
-      await submitExpression(page, lang);
+      await addLines(page, lang, ["12ft + 3in", "470µF × 12V"]);
+      const input = page.locator(`input[aria-label="${LABELS[lang].expression}"]`).first();
+      await input.pressSequentially("3m + 2kg", { delay: 20 });
+      await expectInput(input, "3m + 2kg");
+      await sleep(300);
+      await blurInputs(page);
+    },
+  },
+  {
+    // 定数の定義・行番号での参照。掲載文の「1行に1つの計算」と同じ式を含む。
+    name: "03-linked-lines",
+    run: async (page, lang) => {
+      await openTab(page, LABELS[lang].tabs.calculator);
+      await addLines(page, lang, ["R = 4.7kΩ", "12V ÷ R", "2kg × 9.8m/s²", "#3 × 3m", "#4 ÷ 2s"]);
       await blurInputs(page);
     },
   },
@@ -462,26 +479,14 @@ const SHOTS = [
     },
   },
   {
-    // 有効数字の自動判定。`12V / 4.7kΩ` は打ち込んだ数字が2桁なので、科学表記に切り替えると
-    // 2.553191489 mA → 2.6 mA に丸まり、**丸める前の値と桁数が下に残る**。
-    // 「勝手に丸めた」ではなく「あなたが打った精度はここまで」と示す画。掲載文の
-    // 有効数字の節（2026-09-12に全言語へ追加）と同じ式にしてある。
+    // 有効数字の自動判定。入力した桁数で答えが丸まり、切り替えは過去の行にも効く。
     name: "17-significant-figures",
     run: async (page, lang) => {
       await openTab(page, LABELS[lang].tabs.calculator);
-      await typeExpression(page, lang, "12V / 4.7kΩ");
-      await submitExpression(page, lang);
+      await addLines(page, lang, ["12V ÷ 4.7kΩ", "25.0kN ÷ 201mm²", "2.50kg × 9.81m/s²", "150V × 2.0A"]);
+      await page.getByLabel(LABELS[lang].significantForm, { exact: true }).first().click();
+      await sleep(500);
       await blurInputs(page);
-      // **先に単位チップで A を明示的に選ぶ。** 既定のままだと自動選択が mA を選び、
-      // 指数が0になるので科学表記は `≈ 2.6 mA` と出る（2026-09-15から `× 10⁰` は付けない）。
-      // 丸めたことは分かるが「なぜ科学表記なのか」は絵から伝わらない。
-      // A にすると `≈ 2.6 × 10⁻³ A` になり、指数が仕事をしているのが一目で分かる。
-      // **SIチップでは駄目**（あれは targetUnit を空にするだけで、空のときは
-      // 自動選択が働いて mA に戻る。lib/display-unit.ts の優先順）。
-      await page.getByLabel("A", { exact: true }).first().click();
-      await sleep(300);
-      await page.getByLabel(LABELS[lang].scientificForm, { exact: true }).first().click();
-      await sleep(600);
     },
   },
   {
@@ -523,52 +528,74 @@ function parseArgs(argv) {
   return args;
 }
 
-export async function withAppPage(origin, browser, lang, fn) {
-  const context = await browser.newContext({
-    viewport: VIEWPORT,
-    deviceScaleFactor: SCALE,
-    locale: LABELS[lang].deviceLocale,
-    colorScheme: "light",
-    reducedMotion: "reduce",
-  });
+// 言語ごとに1ページ。navigator と Intl の両方を端末のロケールに合わせる。
+async function openLanguagePage(context, lang) {
   const page = await context.newPage();
+  const locale = LABELS[lang].deviceLocale;
+  await page.addInitScript((value) => {
+    Object.defineProperty(navigator, "language", { get: () => value });
+    Object.defineProperty(navigator, "languages", { get: () => [value] });
+  }, locale);
+  const session = await context.newCDPSession(page);
+  await session.send("Emulation.setLocaleOverride", { locale: locale.replace("-", "_") });
+  return page;
+}
+
+// カットごとに保存データを消して開き直す（前のカットの入力・展開状態を持ち越さない）。
+async function resetApp(page, origin, lang) {
+  await page.goto(origin);
+  await page.evaluate(([key, value]) => {
+    localStorage.clear();
+    localStorage.setItem(key, value);
+  }, [LANGUAGE_KEY, lang]);
   await page.goto(origin);
   await page.waitForLoadState("networkidle").catch(() => {});
-  await sleep(2500);
+  await sleep(1200);
   await dismissOnboarding(page);
-  await setLanguage(page, lang);
+}
+
+async function captureLanguage(context, lang, shots) {
+  // 保存データはオリジンごとなので、言語ごとに別のポートで配信すれば並べて撮れる。
+  const server = await startDistServer();
+  const page = await openLanguagePage(context, lang);
   try {
-    return await fn(page);
+    for (const shot of shots) {
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          await resetApp(page, server.origin, lang);
+          await shot.run(page, lang, { origin: server.origin, ...NOTEBOOK_TARGETS[lang] });
+          break;
+        } catch (error) {
+          if (attempt === 3) throw error;
+        }
+      }
+      await shoot(page, lang, shot.name);
+    }
   } finally {
-    await context.close();
+    await page.close();
+    await server.close();
   }
 }
 
 async function main() {
   const args = parseArgs(process.argv);
   mkdirSync(OUT_DIR, { recursive: true });
-  const server = await startDistServer();
-  console.log(`serving dist at ${server.origin}`);
-  const browser = await chromium.launch({
+  const shots = SHOTS.filter((shot) => !args.only || args.only.has(shot.name));
+  const context = await chromium.launchPersistentContext(PROFILE_DIR, {
+    channel: "chrome",
     headless: !args.headed,
-    ...(existsSync(CHROMIUM_PATH) ? { executablePath: CHROMIUM_PATH } : {}),
+    viewport: VIEWPORT,
+    deviceScaleFactor: SCALE,
+    colorScheme: "light",
+    reducedMotion: "reduce",
   });
+  context.setDefaultTimeout(10000);
   try {
-    for (const lang of args.langs) {
-      console.log(`\n[${lang}]`);
-      const shots = SHOTS.filter((shot) => !args.only || args.only.has(shot.name));
-      for (const shot of shots) {
-        // カットごとに新しいコンテキストを作る（前のカットの入力・展開状態を持ち越さない）。
-        await withAppPage(server.origin, browser, lang, async (page) => {
-          const ctx = { origin: server.origin, ...NOTEBOOK_TARGETS[lang] };
-          await shot.run(page, lang, ctx);
-          await shoot(page, lang, shot.name);
-        });
-      }
-    }
+    const results = await Promise.allSettled(args.langs.map((lang) => captureLanguage(context, lang, shots)));
+    const failures = results.flatMap((result, index) => (result.status === "rejected" ? [`${args.langs[index]}: ${result.reason}`] : []));
+    if (failures.length) throw new Error(failures.join("\n"));
   } finally {
-    await browser.close();
-    await server.close();
+    await context.close();
   }
 }
 

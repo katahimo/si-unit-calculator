@@ -19,7 +19,7 @@ const withoutSpaces = (text: string) => text.replace(/\s+/g, "");
 /** 答えの前に付ける記号。丸めた値は `≈ 2.6` の形で届くので `=` を重ねない。答えを出さないときは null。 */
 export const resolveAnswerPrefix = (mode: AnswerMode, expression: string, valueText: string): string | null => {
   if (!valueText || mode === "hidden") return null;
-  // `5cm` を打っただけの段階で「5cm = 5 cm」と繰り返さない。`=` を押したときは押した反応として出す。
-  if (mode === "live" && withoutSpaces(expression) === withoutSpaces(valueText)) return null;
+  // `5cm` を打っただけの段階で「5cm = 5 cm」と繰り返さない（独語などの小数点は `,`）。`=` を押したときは押した反応として出す。
+  if (mode === "live" && withoutSpaces(expression) === withoutSpaces(valueText).replace(/(\d),(\d)/, "$1.$2")) return null;
   return valueText.startsWith("≈") ? "" : "= ";
 };

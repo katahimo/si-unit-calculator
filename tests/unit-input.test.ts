@@ -663,3 +663,21 @@ describe("hasDivisionOperator", () => {
     expect(hasDivisionOperator(segmentsOf(""))).toBe(false);
   });
 });
+
+describe("定数の累乗", () => {
+  const kinds = (expression: string, identifiers: string[]) => analyzeExpression(expression, identifiers).segments.map((segment) => `${segment.kind}:${segment.text}`);
+
+  it("単位と同じ綴りの定数は、指数が付いても定数として読む", () => {
+    expect(kinds("0.5*a*t^2", ["a", "t"])).toEqual(["number:0.5", "operator:*", "identifier:a", "operator:*", "identifier:t", "operator:^", "number:2"]);
+    expect(kinds("t²", ["t"])).toEqual(["identifier:t", "operator:²"]);
+  });
+
+  it("単位の区切りの先が定数の累乗なら、単位へ巻き込まない", () => {
+    expect(kinds("kg/t^2", ["t"])).toEqual(["unit:kg", "operator:/", "identifier:t", "operator:^", "number:2"]);
+  });
+
+  it("数値の直後と、定数が無いときは単位のまま", () => {
+    expect(kinds("2m/s^2", ["s"])).toEqual(["number:2", "unit:m/s^2"]);
+    expect(kinds("m^2", [])).toEqual(["unit:m^2"]);
+  });
+});

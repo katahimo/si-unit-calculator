@@ -1,0 +1,7 @@
+Der Rechner ist jetzt ein Blatt mit einer Rechnung pro Zeile. Änderst du eine Zeile, rechnen die abhängigen Zeilen neu. Mit #1, #2 … nutzt du das Ergebnis einer Zeile in einer anderen.
+
+Tippe auf eine Einheit im Ausdruck oder im Ergebnis, um eine andere zu wählen – auch in Rechenheften.
+
+Einheitenfehler stehen direkt unter dem Ausdruck. Die Tasten sind wie beim wissenschaftlichen Taschenrechner angeordnet.
+
+Zeilennummern ersetzen a1, a2 …
