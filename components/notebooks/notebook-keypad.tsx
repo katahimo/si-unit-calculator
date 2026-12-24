@@ -64,9 +64,10 @@ export const NotebookKeypad = memo(function NotebookKeypad({ language, layout, f
 
   const rail = onApplyUnit ? <UnitRail language={language} onApply={onApplyUnit} state={unitRail} /> : null;
   const fieldLabelText = <Text numberOfLines={1} style={styles.fieldLabel}>{fieldLabel}</Text>;
+  // × のアイコンにしないこと。式のキーの隣では文字の x（乗算）に見える。
   const dismissButton = (
     <Pressable accessibilityLabel={labels.dismiss} accessibilityRole="button" hitSlop={4} onPress={onDismiss} style={({ pressed }) => [styles.topBarButton, pressed && styles.pressed]}>
-      <IconSymbol name="xmark" size={16} color={colors.primary} />
+      <IconSymbol name="keyboard.chevron.compact.down" size={22} color={colors.primary} />
     </Pressable>
   );
 

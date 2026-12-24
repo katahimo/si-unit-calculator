@@ -10,7 +10,8 @@ import { type CalculatorLayout, scaleFontSizes } from "@/lib/calculator-layout";
 import { ALPHABET_ROWS, EXPRESSION_CELLS, EXPRESSION_FUNCTION_KEYS, EXPRESSION_KEY_COLUMNS, EXTRA_POWER_KEYS, FUNCTION_KEY_COLUMNS, KEY_CELL_PADDING, MATH_CONSTANT_KEYS, OPERATOR_KEYS, PREFIX_KEYS, SHIFT_KEY, SYMBOL_KEY_COLUMNS, type ExpressionKey, type KeyboardTool } from "@/lib/expression-keyboard";
 import { FORMULA_CHARACTER_GROUPS, type FormulaCharacterGroupId } from "@/lib/formula-characters";
 import { MATH_FUNCTION_KEYS } from "@/lib/math-functions";
-import { type AppLanguage } from "@/lib/i18n";
+import { type AppLanguage, LANGUAGE_META } from "@/lib/i18n";
+import { formatNumberForLocale } from "@/lib/units";
 
 const mono = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });
 
@@ -18,7 +19,7 @@ const mono = Platform.select({ ios: "Menlo", android: "monospace", default: "mon
 // 英語のキー集合を正にして、言語を足したときにキー漏れがその言語のブロックで型エラーになるようにする。
 const EN_COPY = {
   caretLeft: "Move cursor left", caretRight: "Move cursor right", recallOlder: "Previous calculation", recallNewer: "Next calculation", keyboardKey: "System keyboard",
-  deleteKey: "Delete", clearAllKey: "Clear all", submitKey: "Equals", doneKey: "Done",
+  deleteKey: "Delete", clearAllKey: "Clear all", clearAllHint: "Hold to delete all calculations", submitKey: "Equals", doneKey: "Done",
   toolConstants: "Constants", toolFunctions: "Math functions", toolSymbols: "Subscripts and Greek letters", toolAlphabet: "Letters", toolUnits: "Units",
   unitsShort: "Unit", constantsShort: "Const", shift: "Shift",
   subscriptDigits: "Subscript digits", subscriptLetters: "Subscript letters", greekLower: "Greek (lowercase)", greekUpper: "Greek (uppercase)",
@@ -28,7 +29,7 @@ const COPY: Record<AppLanguage, Record<keyof typeof EN_COPY, string>> = {
   en: EN_COPY,
   ja: {
     caretLeft: "カーソルを左へ", caretRight: "カーソルを右へ", recallOlder: "前の計算を呼び出す", recallNewer: "次の計算を呼び出す", keyboardKey: "端末のキーボード",
-    deleteKey: "一文字削除", clearAllKey: "全消去", submitKey: "計算", doneKey: "確定",
+    deleteKey: "一文字削除", clearAllKey: "全消去", clearAllHint: "長押しで計算をすべて削除", submitKey: "計算", doneKey: "確定",
     toolConstants: "定数", toolFunctions: "数学関数", toolSymbols: "下付き文字・ギリシャ文字", toolAlphabet: "英字", toolUnits: "単位",
     unitsShort: "単位", constantsShort: "定数", shift: "大文字",
     subscriptDigits: "下付き数字", subscriptLetters: "下付き文字", greekLower: "ギリシャ文字（小文字）", greekUpper: "ギリシャ文字（大文字）",
@@ -36,7 +37,7 @@ const COPY: Record<AppLanguage, Record<keyof typeof EN_COPY, string>> = {
   },
   es: {
     caretLeft: "Mover el cursor a la izquierda", caretRight: "Mover el cursor a la derecha", recallOlder: "Cálculo anterior", recallNewer: "Cálculo siguiente", keyboardKey: "Teclado del sistema",
-    deleteKey: "Eliminar", clearAllKey: "Borrar todo", submitKey: "Calcular", doneKey: "Listo",
+    deleteKey: "Eliminar", clearAllKey: "Borrar todo", clearAllHint: "Mantén pulsado para eliminar todos los cálculos", submitKey: "Calcular", doneKey: "Listo",
     toolConstants: "Constantes", toolFunctions: "Funciones matemáticas", toolSymbols: "Subíndices y letras griegas", toolAlphabet: "Letras", toolUnits: "Unidades",
     unitsShort: "Unid.", constantsShort: "Const.", shift: "Mayúsculas",
     subscriptDigits: "Dígitos en subíndice", subscriptLetters: "Letras en subíndice", greekLower: "Griego (minúsculas)", greekUpper: "Griego (mayúsculas)",
@@ -44,7 +45,7 @@ const COPY: Record<AppLanguage, Record<keyof typeof EN_COPY, string>> = {
   },
   "pt-BR": {
     caretLeft: "Mover o cursor para a esquerda", caretRight: "Mover o cursor para a direita", recallOlder: "Cálculo anterior", recallNewer: "Próximo cálculo", keyboardKey: "Teclado do sistema",
-    deleteKey: "Excluir", clearAllKey: "Limpar tudo", submitKey: "Calcular", doneKey: "Concluído",
+    deleteKey: "Excluir", clearAllKey: "Limpar tudo", clearAllHint: "Mantenha pressionado para excluir todos os cálculos", submitKey: "Calcular", doneKey: "Concluído",
     toolConstants: "Constantes", toolFunctions: "Funções matemáticas", toolSymbols: "Subscritos e letras gregas", toolAlphabet: "Letras", toolUnits: "Unidades",
     unitsShort: "Unid.", constantsShort: "Const.", shift: "Maiúsculas",
     subscriptDigits: "Dígitos subscritos", subscriptLetters: "Letras subscritas", greekLower: "Grego (minúsculas)", greekUpper: "Grego (maiúsculas)",
@@ -52,7 +53,7 @@ const COPY: Record<AppLanguage, Record<keyof typeof EN_COPY, string>> = {
   },
   de: {
     caretLeft: "Cursor nach links", caretRight: "Cursor nach rechts", recallOlder: "Vorherige Berechnung", recallNewer: "Nächste Berechnung", keyboardKey: "Systemtastatur",
-    deleteKey: "Rücktaste", clearAllKey: "Alles löschen", submitKey: "Berechnen", doneKey: "Fertig",
+    deleteKey: "Rücktaste", clearAllKey: "Alles löschen", clearAllHint: "Gedrückt halten, um alle Berechnungen zu löschen", submitKey: "Berechnen", doneKey: "Fertig",
     toolConstants: "Konstanten", toolFunctions: "Mathematische Funktionen", toolSymbols: "Tiefgestellte Zeichen und griechische Buchstaben", toolAlphabet: "Buchstaben", toolUnits: "Einheiten",
     unitsShort: "Einh.", constantsShort: "Konst.", shift: "Großschreibung",
     subscriptDigits: "Tiefgestellte Ziffern", subscriptLetters: "Tiefgestellte Buchstaben", greekLower: "Griechisch (klein)", greekUpper: "Griechisch (groß)",
@@ -60,7 +61,7 @@ const COPY: Record<AppLanguage, Record<keyof typeof EN_COPY, string>> = {
   },
   fr: {
     caretLeft: "Déplacer le curseur vers la gauche", caretRight: "Déplacer le curseur vers la droite", recallOlder: "Calcul précédent", recallNewer: "Calcul suivant", keyboardKey: "Clavier du système",
-    deleteKey: "Supprimer", clearAllKey: "Tout effacer", submitKey: "Calculer", doneKey: "Terminé",
+    deleteKey: "Supprimer", clearAllKey: "Tout effacer", clearAllHint: "Maintenir pour supprimer tous les calculs", submitKey: "Calculer", doneKey: "Terminé",
     toolConstants: "Constantes", toolFunctions: "Fonctions mathématiques", toolSymbols: "Indices et lettres grecques", toolAlphabet: "Lettres", toolUnits: "Unités",
     unitsShort: "Unité", constantsShort: "Const.", shift: "Majuscules",
     subscriptDigits: "Chiffres en indice", subscriptLetters: "Lettres en indice", greekLower: "Grec (minuscules)", greekUpper: "Grec (majuscules)",
@@ -77,6 +78,8 @@ type Props = {
   onToolChange: (tool: KeyboardTool | null) => void;
   /** キーパッド本体（数字・演算子・⌫・AC・=）と、その上の行（√・べき乗・括弧）。 */
   onKey: (key: string) => void;
+  /** AC の長押し。過去の計算を持つ電卓だけが渡す。参照を固定すること（キーパッドを作り直さないため）。 */
+  onLongPressClear?: () => void;
   /** パネルのチップ（関数・記号・英字）。接頭語の意味を持たない素の挿入。 */
   onInsert: (text: string) => void;
   /** 接頭語キー。電卓ではトグル（同じキーで取り消し）なので素の挿入と分けてある。 */
@@ -150,7 +153,7 @@ const TOOLS: readonly { id: KeyboardTool; label: string }[] = [
  * 伸縮する場所。**この順序を入れ替えないこと。**
  */
 export const ExpressionKeyboard = memo(function ExpressionKeyboard({
-  language, layout, tool, onToolChange, onKey, onInsert, onPrefix, activePrefix = null, onMoveCaret, caretAtStart = false, caretAtEnd = false,
+  language, layout, tool, onToolChange, onKey, onLongPressClear, onInsert, onPrefix, activePrefix = null, onMoveCaret, caretAtStart = false, caretAtEnd = false,
   isKeyDisabled, panelsDisabled = false, unitPanel, constants, constantActions, aboveKeypad, isOsKeyboardActive = false, onToggleOsKeyboard, style,
   recall, caretRowLeading, caretRowTrailing,
 }: Props) {
@@ -192,6 +195,7 @@ export const ExpressionKeyboard = memo(function ExpressionKeyboard({
         constants={constants}
         copy={copy}
         isOsKeyboardActive={isOsKeyboardActive}
+        language={language}
         layout={layout}
         onInsert={queueInsert}
         onPrefix={queuePrefix}
@@ -203,7 +207,7 @@ export const ExpressionKeyboard = memo(function ExpressionKeyboard({
         unitPanel={unitPanel}
       />
       {aboveKeypad}
-      <KeypadGrid colors={colors} copy={copy} isKeyDisabled={isKeyDisabled} onKey={queueKey} styles={styles} />
+      <KeypadGrid colors={colors} copy={copy} isKeyDisabled={isKeyDisabled} onKey={queueKey} onLongPressClear={onLongPressClear} styles={styles} />
     </View>
   );
 });
@@ -267,7 +271,7 @@ function InputGate({ ref }: { ref: Ref<InputGateHandle> }) {
   return null;
 }
 
-type KeyboardPanelsProps = Pick<Props, "activePrefix" | "constantActions" | "constants" | "isOsKeyboardActive" | "layout" | "onInsert" | "onPrefix" | "onToggleOsKeyboard" | "onToolChange" | "panelsDisabled" | "tool" | "unitPanel"> & {
+type KeyboardPanelsProps = Pick<Props, "activePrefix" | "constantActions" | "constants" | "isOsKeyboardActive" | "language" | "layout" | "onInsert" | "onPrefix" | "onToggleOsKeyboard" | "onToolChange" | "panelsDisabled" | "tool" | "unitPanel"> & {
   colors: ThemeColorPalette;
   copy: Record<keyof typeof EN_COPY, string>;
   styles: ReturnType<typeof createStyles>;
@@ -275,7 +279,7 @@ type KeyboardPanelsProps = Pick<Props, "activePrefix" | "constantActions" | "con
 
 /** 開いているパネルとツール行。 */
 const KeyboardPanels = memo(function KeyboardPanels({
-  activePrefix, colors, constantActions, constants, copy, isOsKeyboardActive, layout, onInsert, onPrefix, onToggleOsKeyboard, onToolChange, panelsDisabled, styles, tool, unitPanel,
+  activePrefix, colors, constantActions, constants, copy, isOsKeyboardActive, language, layout, onInsert, onPrefix, onToggleOsKeyboard, onToolChange, panelsDisabled, styles, tool, unitPanel,
 }: KeyboardPanelsProps) {
   const [symbolGroupId, setSymbolGroupId] = useState<FormulaCharacterGroupId>(FORMULA_CHARACTER_GROUPS[0].id);
   // 英字パネルの ⇧。**1文字ぶんではなく固定のトグル**——`MPa`・`kWh`・`GPa` のように大文字が
@@ -315,7 +319,7 @@ const KeyboardPanels = memo(function KeyboardPanels({
       // 押しても何も起きないキーを作らないため。
       const editing = Boolean(constantActions?.isEditing);
       const entries = [
-        ...MATH_CONSTANT_KEYS.map((symbol) => ({ symbol, hint: undefined as string | undefined, editable: false })),
+        ...MATH_CONSTANT_KEYS.map(({ symbol, value }) => ({ symbol, hint: formatNumberForLocale(value, LANGUAGE_META[language].locale, 6) as string | undefined, editable: false })),
         ...(constants ?? []).map((entry) => ({ ...entry, editable: true })),
       ];
       const cells = entries.map((entry) => {
@@ -515,6 +519,7 @@ type KeypadGridProps = {
   copy: Record<keyof typeof EN_COPY, string>;
   isKeyDisabled?: (key: string) => boolean;
   onKey: (key: string) => void;
+  onLongPressClear?: () => void;
   styles: ReturnType<typeof createStyles>;
 };
 
@@ -522,12 +527,13 @@ type KeypadGridProps = {
  * キーパッド本体。式を1文字打つたびに親が再レンダーされても、ここは props（進数モードの判定関数と
  * 固定参照のハンドラ）が変わらない限り作り直さない（電卓の実機で1打鍵あたり100ms超の主因だった）。
  */
-const KeypadGrid = memo(function KeypadGrid({ colors, copy, isKeyDisabled, onKey, styles }: KeypadGridProps) {
+const KeypadGrid = memo(function KeypadGrid({ colors, copy, isKeyDisabled, onKey, onLongPressClear, styles }: KeypadGridProps) {
   const renderKey = (entry: ExpressionKey, compact: boolean) => {
     const text = entry.insert ?? entry.label;
     const isOperator = OPERATOR_KEYS.has(entry.label);
     const isSubmit = entry.label === "=";
     const disabled = isKeyDisabled?.(text) ?? false;
+    const onLongPress = entry.label === "AC" ? onLongPressClear : undefined;
     const label =
       entry.label === "⌫" ? copy.deleteKey
       : entry.label === "AC" ? copy.clearAllKey
@@ -535,10 +541,12 @@ const KeypadGrid = memo(function KeypadGrid({ colors, copy, isKeyDisabled, onKey
       : entry.label;
     return (
       <Pressable
+        accessibilityHint={onLongPress ? copy.clearAllHint : undefined}
         accessibilityLabel={label}
         disabled={disabled}
         hitSlop={KEY_CELL_PADDING}
         key={entry.label}
+        onLongPress={onLongPress}
         onPress={() => onKey(text)}
         style={({ pressed }) => [styles.key, compact && styles.keyCompact, isOperator && styles.keyOperator, isSubmit && styles.keySubmit, disabled && styles.keyDisabled, pressed && styles.keyPressed]}
       >

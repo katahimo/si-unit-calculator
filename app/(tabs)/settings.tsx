@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 
 import { ScreenContainer } from "@/components/screen-container";
@@ -17,6 +17,7 @@ import { RESULT_DIGITS_OPTIONS, useGlobalSettings } from "@/lib/global-settings"
 import { APP_LANGUAGES, LANGUAGE_META } from "@/lib/i18n";
 import { usePro } from "@/lib/revenuecat-provider";
 import { type ThemePreference, useThemeContext } from "@/lib/theme-provider";
+import { CALCULATOR_TEXT_METRICS, type ExpressionTextSize } from "@/lib/expression-text-size";
 import { MeasuringStandard, RESULT_DIGITS_UNLIMITED, UnitSystem } from "@/lib/units";
 
 // 地域行を連打するとProプレビュー（Web限定の隠しスイッチ）を切り替える。誤操作で
@@ -25,7 +26,7 @@ const PRO_PREVIEW_TAP_THRESHOLD = 7;
 const PRO_PREVIEW_TAP_WINDOW_MS = 2000;
 
 export default function SettingsScreen() {
-  const { language, locale, measuringStandard, resultDigits, setLanguage, setMeasuringStandard, setResultDigits, t, unitSystem, setUnitSystem } = useGlobalSettings();
+  const { expressionTextSize, language, locale, measuringStandard, resultDigits, setExpressionTextSize, setLanguage, setMeasuringStandard, setResultDigits, t, unitSystem, setUnitSystem } = useGlobalSettings();
   const { themePreference, setThemePreference } = useThemeContext();
   const { adFree, isAdsPlatformAvailable } = useAds();
   const { resetPresetNotebooks, customUnits, saveCustomUnit, deleteCustomUnit, constants } = useCalculatorStore();
@@ -52,6 +53,8 @@ export default function SettingsScreen() {
   // shortLabelは折りたたみが閉じた行の値に使う。展開したラジオでは説明的な label を出す。
   const themeOptions: { id: ThemePreference; label: string; shortLabel: string }[] = [{ id: "system", label: t("themeSystem"), shortLabel: t("themeSystemShort") }, { id: "light", label: t("themeLight"), shortLabel: t("themeLight") }, { id: "dark", label: t("themeDark"), shortLabel: t("themeDark") }];
   const measuringStandards: { id: MeasuringStandard; label: string; shortLabel: string }[] = [{ id: "metric", label: t("standardMetric"), shortLabel: t("standardMetricShort") }, { id: "us", label: t("standardUS"), shortLabel: t("standardUSShort") }, { id: "jis", label: t("standardJIS"), shortLabel: t("standardJISShort") }, { id: "au", label: t("standardAU"), shortLabel: t("standardAUShort") }];
+  const textSizes: { id: ExpressionTextSize; label: string }[] = [{ id: "standard", label: t("expressionTextSizeStandard") }, { id: "large", label: t("expressionTextSizeLarge") }, { id: "extraLarge", label: t("expressionTextSizeExtraLarge") }];
+  const textSizeValue = textSizes.find((option) => option.id === expressionTextSize)?.label ?? "";
   // 折りたたみが閉じた行の右端に出す現在値。選択肢を作っている配列（上の4つ）から引く
   // ことで、翻訳を直したときにここが食い違う心配をなくす。
   const languageValue = languages.find((option) => option.id === language)?.label ?? "";
@@ -146,6 +149,21 @@ export default function SettingsScreen() {
         <Text style={styles.description}>{t("themeHint")}</Text>
         <View style={styles.options}>{themeOptions.map((option) => <Pressable accessibilityRole="radio" accessibilityState={{ checked: themePreference === option.id }} accessibilityLabel={`${t("theme")}: ${option.label}`} key={option.id} onPress={() => setThemePreference(option.id)} style={({ pressed }) => [styles.option, themePreference === option.id && styles.optionActive, pressed && styles.pressed]}><Text style={[styles.optionText, themePreference === option.id && styles.optionTextActive]}>{option.label}</Text></Pressable>)}</View>
       </SettingsSection>
+      <SettingsSection title={t("expressionTextSize")} icon="textformat.size" value={textSizeValue}>
+        <Text style={styles.description}>{t("expressionTextSizeHint")}</Text>
+        <View style={styles.systemList}>
+          {textSizes.map((option) => {
+            const selected = expressionTextSize === option.id;
+            return (
+              <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} accessibilityLabel={`${t("expressionTextSize")}: ${option.label}`} key={option.id} onPress={() => void setExpressionTextSize(option.id)} style={({ pressed }) => [styles.systemRow, selected && styles.systemRowActive, pressed && styles.pressed]}>
+                <View style={[styles.radio, selected && styles.radioActive]}>{selected ? <View style={styles.radioInner} /> : null}</View>
+                <Text style={styles.systemText}>{option.label}</Text>
+                <Text style={[styles.textSizeSample, CALCULATOR_TEXT_METRICS[option.id]]}>12V</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </SettingsSection>
       <SettingsSection title={t("units")} icon="ruler.fill" value={systemValue}>
         <Text style={styles.description}>{t("systemHint")}</Text>
         <View style={styles.systemList}>{systems.map((option) => <Pressable accessibilityRole="radio" accessibilityState={{ checked: unitSystem === option.id }} accessibilityLabel={`${t("units")}: ${option.label}`} key={option.id} onPress={() => void setUnitSystem(option.id)} style={({ pressed }) => [styles.systemRow, unitSystem === option.id && styles.systemRowActive, pressed && styles.pressed]}><View style={[styles.radio, unitSystem === option.id && styles.radioActive]}>{unitSystem === option.id ? <View style={styles.radioInner} /> : null}</View><Text style={styles.systemText}>{option.label}</Text></Pressable>)}</View>
@@ -154,7 +172,7 @@ export default function SettingsScreen() {
         <Text style={styles.description}>{t("measuringStandardHint")}</Text>
         <View style={styles.systemList}>{measuringStandards.map((option) => <Pressable accessibilityRole="radio" accessibilityState={{ checked: measuringStandard === option.id }} accessibilityLabel={`${t("measuringStandard")}: ${option.label}`} key={option.id} onPress={() => void setMeasuringStandard(option.id)} style={({ pressed }) => [styles.systemRow, measuringStandard === option.id && styles.systemRowActive, pressed && styles.pressed]}><View style={[styles.radio, measuringStandard === option.id && styles.radioActive]}>{measuringStandard === option.id ? <View style={styles.radioInner} /> : null}</View><Text style={styles.systemText}>{option.label}</Text></Pressable>)}</View>
       </SettingsSection>
-      <SettingsSection title={t("resultDigits")} icon="textformat.size" value={resultDigitsValue}>
+      <SettingsSection title={t("resultDigits")} icon="number" value={resultDigitsValue}>
         <Text style={styles.description}>{t("resultDigitsHint")}</Text>
         <View style={styles.systemList}>{resultDigitsOptions.map((option) => <Pressable accessibilityRole="radio" accessibilityState={{ checked: resultDigits === option.digits }} accessibilityLabel={`${t("resultDigits")}: ${option.label}`} key={option.digits} onPress={() => void setResultDigits(option.digits)} style={({ pressed }) => [styles.systemRow, resultDigits === option.digits && styles.systemRowActive, pressed && styles.pressed]}><View style={[styles.radio, resultDigits === option.digits && styles.radioActive]}>{resultDigits === option.digits ? <View style={styles.radioInner} /> : null}</View><Text style={styles.systemText}>{option.label}</Text></Pressable>)}</View>
       </SettingsSection>
@@ -262,7 +280,7 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   cardTitle: { alignItems: "center", flexDirection: "row", gap: 8 },
   // 言語が増えるとチップが横に溢れるため折り返す（6言語だと確実に溢れる）。
   options: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 }, option: { alignItems: "center", backgroundColor: colors.surfaceSecondary, borderRadius: 12, flexGrow: 1, minWidth: 96, paddingHorizontal: 12, paddingVertical: 11 }, optionActive: { backgroundColor: colors.primaryFill }, optionText: { color: colors.muted, fontSize: 14, fontWeight: "700" }, optionTextActive: { color: colors.onPrimary },
-  systemList: { gap: 8, marginTop: 15 }, systemRow: { alignItems: "center", borderColor: colors.border, borderRadius: 12, borderWidth: 1, flexDirection: "row", minHeight: 50, paddingHorizontal: 12 }, systemRowActive: { backgroundColor: colors.primarySurface, borderColor: colors.primaryBorder }, systemText: { color: colors.foreground, fontSize: 14, fontWeight: "700", marginLeft: 10 },
+  systemList: { gap: 8, marginTop: 15 }, systemRow: { alignItems: "center", borderColor: colors.border, borderRadius: 12, borderWidth: 1, flexDirection: "row", minHeight: 50, paddingHorizontal: 12 }, systemRowActive: { backgroundColor: colors.primarySurface, borderColor: colors.primaryBorder }, systemText: { color: colors.foreground, fontSize: 14, fontWeight: "700", marginLeft: 10 }, textSizeSample: { color: colors.primary, fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }), fontWeight: "700", marginLeft: "auto" },
   radio: { alignItems: "center", borderColor: colors.placeholder, borderRadius: 10, borderWidth: 1.5, height: 20, justifyContent: "center", width: 20 }, radioActive: { borderColor: colors.primary }, radioInner: { backgroundColor: colors.primary, borderRadius: 5, height: 10, width: 10 },
   regionCard: { alignItems: "center", backgroundColor: colors.primarySurface, borderColor: colors.primaryBorder, borderRadius: 14, borderWidth: 1, flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 15, paddingVertical: 13 }, regionLabel: { color: colors.muted, fontSize: 12, fontWeight: "700" }, regionValue: { color: colors.primary, fontFamily: "monospace", fontSize: 13, fontWeight: "800" }, pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
   linkRow: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 14, borderWidth: 1, flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 15, paddingVertical: 13 }, linkRowText: { color: colors.foreground, fontSize: 14, fontWeight: "700" },

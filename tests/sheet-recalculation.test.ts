@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SavedCalculation } from "@/lib/calculator-store";
 import { evaluateCalculatorInput } from "@/lib/calculator-input";
+import { nextLineNumber } from "@/lib/history-auto-constants";
 import { recalculateSheet, sheetScopeFor, type SheetChange } from "@/lib/sheet-recalculation";
 import type { SavedConstant } from "@/lib/units";
 
@@ -83,6 +84,15 @@ describe("recalculateSheet", () => {
     state.history[0] = { ...state.history[0], targetUnit: "mA", unitChosen: false };
     const next = apply(state, edit(1, "1Ω"));
     expect(next.history.map((line) => line.targetUnit)).toEqual(["", "mA", ""]);
+  });
+});
+
+describe("clearing the sheet", () => {
+  it("deletes every line, keeps the saved constants and starts numbering from #1 again", () => {
+    const next = apply(sheet("R = 1kΩ", "12V / R", "#2 × 2"), { kind: "clear" });
+    expect(next.history).toEqual([]);
+    expect(valueOf(next, "R")).toBe(1000);
+    expect(nextLineNumber(next.history)).toBe(1);
   });
 });
 

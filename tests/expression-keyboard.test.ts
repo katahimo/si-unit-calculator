@@ -55,9 +55,8 @@ describe("ALPHABET_ROWS", () => {
 
 describe("MATH_CONSTANT_KEYS", () => {
   it("are values the engine reads as constants", () => {
-    expect(MATH_CONSTANT_KEYS).toEqual(["π", "e"]);
-    expect(evaluateExpression("π").siValue).toBeCloseTo(Math.PI, 10);
-    expect(evaluateExpression("e").siValue).toBeCloseTo(Math.E, 10);
+    expect(MATH_CONSTANT_KEYS.map(({ symbol }) => symbol)).toEqual(["π", "e"]);
+    for (const { symbol, value } of MATH_CONSTANT_KEYS) expect(evaluateExpression(symbol).siValue).toBeCloseTo(value, 10);
   });
 });
 
