@@ -2592,7 +2592,8 @@ const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout, textM
   hiddenExpressionInput: { height: 1, left: 0, opacity: 0, position: "absolute", top: 0, width: 1 },
   // 式のどこが数値・単位・未登録なのかを一目で見分けられるようにする。
   expressionTokens: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", rowGap: 2 },
-  expressionPlaceholder: { color: colors.placeholder, fontFamily: mono, fontSize: textMetrics.fontSize, fontWeight: "600", lineHeight: textMetrics.lineHeight },
+  // 入力例は「特大」だと幅360dpで折り返して空の行が3行ぶんになるので、「大」で止める。
+  expressionPlaceholder: { color: colors.placeholder, fontFamily: mono, fontSize: Math.min(textMetrics.fontSize, CALCULATOR_TEXT_METRICS.large.fontSize), fontWeight: "600", lineHeight: textMetrics.lineHeight },
   tokenNumber: { color: colors.foreground, fontFamily: mono, fontSize: textMetrics.fontSize, fontWeight: "600", lineHeight: textMetrics.lineHeight },
   // 単位は数値と一目で見分けられるように、文字色だけでなく薄い下地も敷く（明るいテーマでは
   // primary と foreground のコントラスト差だけでは弱かった）。**左右のpadding・marginは足さないこと**——
