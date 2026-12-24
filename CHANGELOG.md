@@ -4,7 +4,7 @@
 各PRは `## [Unreleased]` に1行足す。リリース時にその塊を `## [x.y.z] - YYYY-MM-DD` に改名し、同じコミットに `vx.y.z` の注釈付きタグを打つ。
 Play の「このバージョンの新機能」はここから写す。
 
-## [Unreleased]
+## [1.10.0] - 2026-12-25
 
 ### 変更
 - 電卓の入力欄を、1行に1つの計算を上から並べるボックスにした。どの行もその場で編集でき、その行を使っている後ろの行と定数は計算し直す。`×` で行を消せる（直後なら元に戻せる）。参照先が消えた行には「計算できません」と出る。`=` のあとに数字を打つと次の行が始まる
@@ -159,7 +159,8 @@ Play の「このバージョンの新機能」はここから写す。
 
 Google Play クローズドテストに提出した最初のビルド（Shipaton 2026）。
 
-[Unreleased]: https://github.com/katahimo/si-unit-calculator/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/katahimo/si-unit-calculator/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/katahimo/si-unit-calculator/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/katahimo/si-unit-calculator/compare/v1.8.2...v1.9.0
 [1.8.2]: https://github.com/katahimo/si-unit-calculator/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/ohru131/si-unit-calculator/compare/v1.8.0...v1.8.1
