@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ExpressionKeyboard } from "@/components/ui/expression-keyboard";
+import { IconSymbol } from "@/components/ui/icon-symbol";
 import { UnitRail } from "@/components/ui/unit-rail";
 import { type ThemeColorPalette } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
@@ -63,10 +64,10 @@ export const NotebookKeypad = memo(function NotebookKeypad({ language, layout, f
 
   const rail = onApplyUnit ? <UnitRail language={language} onApply={onApplyUnit} state={unitRail} /> : null;
   const fieldLabelText = <Text numberOfLines={1} style={styles.fieldLabel}>{fieldLabel}</Text>;
-  // アイコンの × にしないこと。式のキーの隣では文字の x（乗算）に見える。
+  // × のアイコンにしないこと。式のキーの隣では文字の x（乗算）に見える。
   const dismissButton = (
-    <Pressable accessibilityRole="button" hitSlop={4} onPress={onDismiss} style={({ pressed }) => [styles.topBarButton, pressed && styles.pressed]}>
-      <Text numberOfLines={1} style={styles.topBarButtonText}>{labels.dismiss}</Text>
+    <Pressable accessibilityLabel={labels.dismiss} accessibilityRole="button" hitSlop={4} onPress={onDismiss} style={({ pressed }) => [styles.topBarButton, pressed && styles.pressed]}>
+      <IconSymbol name="keyboard.chevron.compact.down" size={22} color={colors.primary} />
     </Pressable>
   );
 
@@ -108,7 +109,6 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   root: { backgroundColor: colors.background, borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth, paddingBottom: 4, paddingTop: 4 },
   topBar: { alignItems: "center", flexDirection: "row", gap: 8, justifyContent: "space-between", minHeight: 30, marginBottom: 2 },
   fieldLabel: { color: colors.muted, flexShrink: 1, fontFamily: mono, fontSize: 12, fontWeight: "700" },
-  topBarButton: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.primaryBorder, borderRadius: 8, height: 28, justifyContent: "center", minWidth: 44, paddingHorizontal: 10, borderWidth: 1 },
-  topBarButtonText: { color: colors.primary, fontSize: 12, fontWeight: "800" },
+  topBarButton: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.primaryBorder, borderRadius: 8, height: 28, justifyContent: "center", width: 44, borderWidth: 1 },
   pressed: { opacity: 0.72 },
 });

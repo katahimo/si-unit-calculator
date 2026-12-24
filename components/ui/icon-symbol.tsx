@@ -63,6 +63,8 @@ const MAPPING = {
   // 電卓の編集キー行の「OSのキーボードを出す」キー。SF Symbolのkeyboardは iOS 13 からあるので、
   // 古いOSでアイコンだけ空白になる心配はない。
   "keyboard": "keyboard",
+  // 計算ノートのキーパッドをしまうボタン。これも iOS 13 からある。
+  "keyboard.chevron.compact.down": "keyboard-hide",
   // 設定の「式の文字サイズ」「表示する桁数」の見出し。どちらの SF Symbol も iOS 13 からある。
   "textformat.size": "format-size",
   "number": "numbers",
