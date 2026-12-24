@@ -34,6 +34,7 @@ import { useColors } from "@/hooks/use-colors";
 import { useAds } from "@/lib/ads-provider";
 import { isSampleCategoryVisible, isUnitGroupVisible, isUnitVisible, visibleUnits } from "@/lib/advanced-display";
 import { resolveSheetKeyboardLayout, SHEET_PADDING_BOTTOM } from "@/lib/sheet-layout";
+import { CALCULATOR_TEXT_METRICS, type TextMetrics } from "@/lib/expression-text-size";
 import { resolveCalculatorLayout, scaleFontSizes, type CalculatorLayout } from "@/lib/calculator-layout";
 import { PREFIX_KEYS, type KeyboardTool } from "@/lib/expression-keyboard";
 import { toHalfWidthAscii } from "@/lib/fullwidth-input";
@@ -47,7 +48,7 @@ import { resolveStartupExpression } from "@/lib/calculator-startup-expression";
 import { UnitRail } from "@/components/ui/unit-rail";
 import { useUnitRail } from "@/hooks/use-unit-rail";
 import { buildTapeLines, startsNewExpression, stepRecall, TAPE_LINE_LIMIT, type TapeLine } from "@/lib/calculation-tape";
-import { recalculateSheet, sheetScopeFor, type DescribeLine } from "@/lib/sheet-recalculation";
+import { recalculateSheet, sheetScopeFor, type DescribeLine, type SheetChange } from "@/lib/sheet-recalculation";
 import { useGlobalSettings } from "@/lib/global-settings";
 import { lineReference, nextLineNumber } from "@/lib/history-auto-constants";
 import { localizedText, type AppLanguage } from "@/lib/i18n";
@@ -106,11 +107,6 @@ const BASE_INPUT_DISABLED_KEYS = ["(", ")", "÷", "×", "-", "+", ".", "√", "�
 // 範囲はピコ〜ギガに絞る（この電卓が扱う電気・機械の量はこの間に収まる）。
 const isPrefixKey = (key: string) => (PREFIX_KEYS as readonly string[]).includes(key);
 
-// 式の入力欄（トークン列）の文字。**6つのトークン種別で必ず同じ値にすること**——1つでもずれると
-// 同じ行の中で数値と単位のベースラインが食い違い、キャレットの高さも合わなくなる。
-// 19px では小さいという実機の指摘で21pxへ上げた。行の高さは字送りに合わせて26px。
-// **これ以上上げるときは 360×640 でキーパッド下段の `=` がタブバーより上に残るか実測すること**
-// （式が2行に折り返したときがいちばん高くなる）。
 // キーパッドのセルの内側の余白。**キーの当たり判定（hitSlop）と必ず同じ値にすること。**
 // この余白は `keyCell`（外側のView）に付いていて、キー本体（Pressable）は
 // `layout.keyHeight` ちょうどの矩形しか持たない。RNの当たり判定は Pressable 自身の矩形なので、
@@ -120,16 +116,8 @@ const isPrefixKey = (key: string) => (PREFIX_KEYS as readonly string[]).includes
 // 切り替わっていた（実機で報告された）。hitSlop でセル全体を当たり判定にして塞ぐ。
 // Androidでは hitSlop は親の矩形までしか届かないが、セル（keyHeight + 上下の余白）の内側に
 // 収まっているので全量が効く。
-const EXPRESSION_FONT_SIZE = 18;
-const EXPRESSION_LINE_HEIGHT = 24;
 // 計算ボックスの枠の外に出す行番号の幅（`#500` が入る）。
 const LINE_NUMBER_WIDTH = 30;
-
-// 式の右に出す答え。式より一段だけ大きくする（同じ行に並ぶので、これ以上差を付けると
-// 式と答えのベースラインが離れて見える）。
-const ANSWER_FONT_SIZE = 18;
-const ANSWER_LINE_HEIGHT = 24;
-// 単位レールの1行ぶん。
 
 // 行の右端の削除ボタンの幅。
 const LINE_DELETE_WIDTH = 26;
@@ -337,7 +325,7 @@ const EN_COPY = {
   sampleConfirmMessage: "The expression you have typed will be replaced.",
   sampleConfirmButton: "Load",
   incompleteHint: "Keep typing — the result appears as soon as the expression is complete.",
-    lineFailed: "Cannot calculate", deleteLine: (r: string) => `Delete ${r}`, lineDeleted: (r: string) => `Deleted ${r}.`, undo: "Undo", olderLines: "Show earlier lines", newLine: "New line",
+    lineFailed: "Cannot calculate", deleteLine: (r: string) => `Delete ${r}`, lineDeleted: (r: string) => `Deleted ${r}.`, undo: "Undo", allDeleted: "Deleted all calculations.", deleteAllTitle: "Delete all calculations?", deleteAllMessage: (n: number) => `Lines to delete: ${n}. Saved constants are kept.`, deleteAllConfirm: "Delete all", olderLines: "Show earlier lines", newLine: "New line",
   insertLine: (r: string) => `Insert ${r} into the expression`,
   defineHint: "Define a constant — then use it later, like 12V / R",
 };
@@ -370,7 +358,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     sampleConfirmMessage: "入力中の式は置き換えられます。",
     sampleConfirmButton: "読み込む",
     incompleteHint: "続けて入力すると、式が完成した時点で結果が出ます。",
-    lineFailed: "計算できません", deleteLine: (r: string) => `${r} を削除`, lineDeleted: (r: string) => `${r} を削除しました。`, undo: "元に戻す", olderLines: "前の行を表示", newLine: "新しい行",
+    lineFailed: "計算できません", deleteLine: (r: string) => `${r} を削除`, lineDeleted: (r: string) => `${r} を削除しました。`, undo: "元に戻す", allDeleted: "計算をすべて削除しました。", deleteAllTitle: "計算をすべて削除しますか？", deleteAllMessage: (n: number) => `${n}行をすべて削除します。保存済みの定数は残ります。`, deleteAllConfirm: "すべて削除", olderLines: "前の行を表示", newLine: "新しい行",
     insertLine: (r: string) => `${r} を式に入れる`,
     defineHint: "定数を定義 — あとで 12V / R のように使える",
   },
@@ -401,7 +389,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     sampleConfirmMessage: "Se reemplazará la expresión que has escrito.",
     sampleConfirmButton: "Cargar",
     incompleteHint: "Sigue escribiendo: el resultado aparece en cuanto la expresión esté completa.",
-    lineFailed: "No se puede calcular", deleteLine: (r: string) => `Eliminar ${r}`, lineDeleted: (r: string) => `${r} eliminada.`, undo: "Deshacer", olderLines: "Mostrar líneas anteriores", newLine: "Línea nueva",
+    lineFailed: "No se puede calcular", deleteLine: (r: string) => `Eliminar ${r}`, lineDeleted: (r: string) => `${r} eliminada.`, undo: "Deshacer", allDeleted: "Se eliminaron todos los cálculos.", deleteAllTitle: "¿Eliminar todos los cálculos?", deleteAllMessage: (n: number) => `Líneas que se eliminarán: ${n}. Las constantes guardadas se conservan.`, deleteAllConfirm: "Eliminar todo", olderLines: "Mostrar líneas anteriores", newLine: "Línea nueva",
     insertLine: (r: string) => `Insertar ${r} en la expresión`,
     defineHint: "Define una constante: después la usas como 12V / R",
   },
@@ -432,7 +420,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     sampleConfirmMessage: "A expressão que você digitou será substituída.",
     sampleConfirmButton: "Carregar",
     incompleteHint: "Continue digitando: o resultado aparece assim que a expressão estiver completa.",
-    lineFailed: "Não é possível calcular", deleteLine: (r: string) => `Excluir ${r}`, lineDeleted: (r: string) => `${r} excluída.`, undo: "Desfazer", olderLines: "Mostrar linhas anteriores", newLine: "Nova linha",
+    lineFailed: "Não é possível calcular", deleteLine: (r: string) => `Excluir ${r}`, lineDeleted: (r: string) => `${r} excluída.`, undo: "Desfazer", allDeleted: "Todos os cálculos foram excluídos.", deleteAllTitle: "Excluir todos os cálculos?", deleteAllMessage: (n: number) => `Linhas que serão excluídas: ${n}. As constantes salvas são mantidas.`, deleteAllConfirm: "Excluir tudo", olderLines: "Mostrar linhas anteriores", newLine: "Nova linha",
     insertLine: (r: string) => `Inserir ${r} na expressão`,
     defineHint: "Defina uma constante: depois é só usar como 12V / R",
   },
@@ -463,7 +451,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     sampleConfirmMessage: "Der eingegebene Ausdruck wird ersetzt.",
     sampleConfirmButton: "Laden",
     incompleteHint: "Tippe weiter – das Ergebnis erscheint, sobald der Ausdruck vollständig ist.",
-    lineFailed: "Nicht berechenbar", deleteLine: (r: string) => `${r} löschen`, lineDeleted: (r: string) => `${r} gelöscht.`, undo: "Rückgängig", olderLines: "Frühere Zeilen anzeigen", newLine: "Neue Zeile",
+    lineFailed: "Nicht berechenbar", deleteLine: (r: string) => `${r} löschen`, lineDeleted: (r: string) => `${r} gelöscht.`, undo: "Rückgängig", allDeleted: "Alle Berechnungen gelöscht.", deleteAllTitle: "Alle Berechnungen löschen?", deleteAllMessage: (n: number) => `Zu löschende Zeilen: ${n}. Gespeicherte Konstanten bleiben erhalten.`, deleteAllConfirm: "Alle löschen", olderLines: "Frühere Zeilen anzeigen", newLine: "Neue Zeile",
     insertLine: (r: string) => `${r} in den Ausdruck einfügen`,
     defineHint: "Konstante definieren – danach als 12V / R nutzen",
   },
@@ -494,7 +482,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     sampleConfirmMessage: "L'expression que vous avez saisie sera remplacée.",
     sampleConfirmButton: "Charger",
     incompleteHint: "Continuez à saisir : le résultat apparaît dès que l'expression est complète.",
-    lineFailed: "Calcul impossible", deleteLine: (r: string) => `Supprimer ${r}`, lineDeleted: (r: string) => `${r} supprimée.`, undo: "Annuler", olderLines: "Afficher les lignes précédentes", newLine: "Nouvelle ligne",
+    lineFailed: "Calcul impossible", deleteLine: (r: string) => `Supprimer ${r}`, lineDeleted: (r: string) => `${r} supprimée.`, undo: "Annuler", allDeleted: "Tous les calculs ont été supprimés.", deleteAllTitle: "Supprimer tous les calculs ?", deleteAllMessage: (n: number) => `Lignes à supprimer : ${n}. Les constantes enregistrées sont conservées.`, deleteAllConfirm: "Tout supprimer", olderLines: "Afficher les lignes précédentes", newLine: "Nouvelle ligne",
     insertLine: (r: string) => `Insérer ${r} dans l'expression`,
     defineHint: "Définissez une constante : ensuite utilisez-la comme 12V / R",
   },
@@ -549,7 +537,9 @@ export default function CalculatorScreen() {
     () => resolveCalculatorLayout({ bannerHeight: isBannerVisible ? CALCULATOR_BANNER_HEIGHT : 0, fontScale, height: windowHeight }),
     [fontScale, isBannerVisible, windowHeight],
   );
-  const styles = useMemo(() => createStyles(colors, layout), [colors, layout]);
+  const { completeOnboarding, expressionTextSize, hasSeenOnboarding, isReady, language, locale, measuringStandard, resultDigits, t, unitGroupLabel, unitSystem } = useGlobalSettings();
+  const textMetrics = CALCULATOR_TEXT_METRICS[expressionTextSize];
+  const styles = useMemo(() => createStyles(colors, layout, textMetrics), [colors, layout, textMetrics]);
   // **下から出るシートは画面の下端まで届くので、ナビゲーションバーのぶんを自分で避ける。**
   // 画面本体は ScreenContainer と タブバー（app/(tabs)/_layout.tsx）が下端を見ているが、
   // Modal はそのどちらの外に出るので固定の paddingBottom だけだと Android の3ボタン
@@ -568,7 +558,6 @@ export default function CalculatorScreen() {
   const { quick, presetExpression, presetUnit } = useLocalSearchParams<{ quick?: string | string[]; presetExpression?: string | string[]; presetUnit?: string | string[] }>();
   const { constants, history, favoriteUnits, upsertConstant, removeConstant, addHistoryEntry, changeHistory, restoreSheet, isLoading: isHistoryLoading, customUnits } = useCalculatorStore();
   const { isPro } = usePro();
-  const { completeOnboarding, hasSeenOnboarding, isReady, language, locale, measuringStandard, resultDigits, t, unitGroupLabel, unitSystem } = useGlobalSettings();
   const [onboardingStep, setOnboardingStep] = useState(0);
   // 起動時の初期式は「固定のサンプル」ではなく「最後に計算した式」にしてほしいという要望に対応する
   // ため、ここでは空欄で始め、履歴の読み込みが終わった時点で下のuseEffectがhistory[0]を反映する
@@ -637,6 +626,7 @@ export default function CalculatorScreen() {
   // 並べる行数。古い行は「前の行を表示」で足す（全件を毎回描くと、打鍵のたびに重くなる）。
   const [lineLimit, setLineLimit] = useState(TAPE_LINE_LIMIT);
   const [unitMenu, setUnitMenu] = useState<UnitMenu | null>(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   // 行の削除の取り消し。案内の文（notice）が出ている間だけ使える。
   const [undo, setUndo] = useState<{ message: string; snapshot: SheetSnapshot } | null>(null);
   const unitSearchRef = useRef<TextInput>(null);
@@ -1549,6 +1539,15 @@ export default function CalculatorScreen() {
     openLine(history[next], { caret: caretAtEnd ? undefined : selection.start });
   };
 
+  /** 行を消して、案内の横に「元に戻す」を出す。 */
+  const deleteFromSheet = (change: Extract<SheetChange, { kind: "delete" | "clear" }>, message: string) => {
+    setError("");
+    setNotice(message);
+    void changeHistory(change, describeLine)
+      .then((snapshot) => setUndo({ message, snapshot }))
+      .catch(() => setNotice(copy.historySaveFailed));
+  };
+
   const deleteLine = (entry: SavedCalculation) => {
     markUserInteraction();
     if (entry.id === activeEntry?.id) {
@@ -1556,12 +1555,15 @@ export default function CalculatorScreen() {
       setDraft(EMPTY_DRAFT);
       setAnswerMark(null);
     }
-    const message = copy.lineDeleted(lineReference(entry.lineNumber as number));
-    setError("");
-    setNotice(message);
-    void changeHistory({ kind: "delete", id: entry.id }, describeLine)
-      .then((snapshot) => setUndo({ message, snapshot }))
-      .catch(() => setNotice(copy.historySaveFailed));
+    deleteFromSheet({ kind: "delete", id: entry.id }, copy.lineDeleted(lineReference(entry.lineNumber as number)));
+  };
+
+  const deleteAllLines = () => {
+    markUserInteraction();
+    loadLine(null, "", DEFAULT_TARGET_UNIT);
+    setDraft(EMPTY_DRAFT);
+    setAnswerMark(null);
+    deleteFromSheet({ kind: "clear" }, copy.allDeleted);
   };
 
   // Androidの戻るボタンでキーボードを閉じると onBlur が来ないことがあり、キーボードキーが
@@ -1745,6 +1747,12 @@ export default function CalculatorScreen() {
     pressKeyRef.current = pressKey;
   });
   const stablePressKey = useCallback((key: string) => pressKeyRef.current(key), []);
+  const hasHistory = history.length > 0;
+  // 過去の計算が無ければ、長押しも普通の AC として働かせる。
+  const requestDeleteAll = useCallback(() => {
+    void Haptics.selectionAsync();
+    setConfirmDeleteAll(true);
+  }, [setConfirmDeleteAll]);
   const stableInsertText = useCallback((text: string) => pressKeyRef.current(text, true), []);
   // 進数入力モード中は、演算子・小数点・括弧を全面的に無効化し（16進の桁のまま演算に入ると評価器が
   // 解釈できないため。まず=で10進へ確定させる）、数字キーはその基数で使えない桁だけを無効化する。
@@ -1832,7 +1840,7 @@ export default function CalculatorScreen() {
   // **同じ配列の中で key を持つ兄弟**にすれば、React は再マウントせず位置を入れ替えるだけで済む。
   const expressionTokenNodes = (() => {
     const nodes: ReactNode[] = [];
-    const caretNode = <ExpressionCaret colors={colors} key="caret" />;
+    const caretNode = <ExpressionCaret colors={colors} fontSize={textMetrics.fontSize} key="caret" />;
     caretPreview.pieces.forEach((piece, index) => {
       const { segment } = piece;
       const isUnresolved = segment.kind === "unknown-unit" || segment.kind === "unknown-identifier";
@@ -2059,7 +2067,7 @@ export default function CalculatorScreen() {
                         </Text>
                       </ExpressionPiece>
                     ) : (
-                      <ExpressionCaret colors={colors} />
+                      <ExpressionCaret colors={colors} fontSize={textMetrics.fontSize} />
                     )}
                     {normalizedSelection.end < expression.length ? (
                       <ExpressionPiece
@@ -2299,6 +2307,7 @@ export default function CalculatorScreen() {
           tool={keyboardTool}
           onToolChange={setKeyboardTool}
           onKey={stablePressKey}
+          onLongPressClear={hasHistory ? requestDeleteAll : undefined}
           onInsert={stableInsertText}
           onPrefix={stablePressKey}
           activePrefix={activePrefix}
@@ -2518,6 +2527,19 @@ export default function CalculatorScreen() {
       ) : null}
 
       <ConfirmDialog
+        visible={confirmDeleteAll}
+        title={copy.deleteAllTitle}
+        message={copy.deleteAllMessage(history.length)}
+        cancelLabel={t("cancel")}
+        confirmLabel={copy.deleteAllConfirm}
+        destructive
+        onCancel={() => setConfirmDeleteAll(false)}
+        onConfirm={() => {
+          setConfirmDeleteAll(false);
+          deleteAllLines();
+        }}
+      />
+      <ConfirmDialog
         visible={pendingSample !== null}
         title={copy.sampleConfirmTitle}
         message={copy.sampleConfirmMessage}
@@ -2538,7 +2560,8 @@ const mono = Platform.select({ ios: "Menlo", android: "monospace", default: "mon
 
 type CalculatorStyles = ReturnType<typeof createStyles>;
 
-const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout) => StyleSheet.create(scaleFontSizes({
+// 式と答えの文字は、どの種別も textMetrics を使う。1つでもずれると、同じ行の中でベースラインが食い違う。
+const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout, textMetrics: TextMetrics) => StyleSheet.create(scaleFontSizes({
   // 画面全体を一枚に収め、縦スクロールを起こさない構成にする。
   screen: { flex: 1, gap: layout.screenGap, paddingBottom: layout.screenPaddingBottom, paddingTop: 2 },
 
@@ -2551,15 +2574,15 @@ const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout) => St
   // 残りの高さを全部受け持ち、下の余白を押しても入力中の行にカーソルが来るようにする。
   currentLine: { flexGrow: 1 },
   lineNumber: { paddingTop: 2, width: LINE_NUMBER_WIDTH },
-  lineNumberText: { color: colors.muted, fontFamily: mono, fontSize: 11, lineHeight: EXPRESSION_LINE_HEIGHT },
+  lineNumberText: { color: colors.muted, fontFamily: mono, fontSize: 11, lineHeight: textMetrics.lineHeight },
   lineNumberCurrent: { color: colors.caret, fontWeight: "700" },
   lineBody: { flex: 1, paddingHorizontal: 10, paddingVertical: 2 },
   lineDivider: { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth },
   olderLines: { alignItems: "center", marginLeft: LINE_NUMBER_WIDTH, paddingVertical: 6 },
   olderLinesText: { color: colors.primary, fontSize: 12, fontWeight: "700" },
-  lineDelete: { alignItems: "center", paddingTop: 7, width: LINE_DELETE_WIDTH },
-  lineFailed: { color: colors.error, fontSize: 12, lineHeight: EXPRESSION_LINE_HEIGHT, marginLeft: "auto", paddingLeft: 10 },
-  draftText: { color: colors.muted, fontFamily: mono, fontSize: EXPRESSION_FONT_SIZE, lineHeight: EXPRESSION_LINE_HEIGHT },
+  lineDelete: { alignItems: "center", paddingTop: (textMetrics.lineHeight - 10) / 2, width: LINE_DELETE_WIDTH },
+  lineFailed: { color: colors.error, fontSize: 12, lineHeight: textMetrics.lineHeight, marginLeft: "auto", paddingLeft: 10 },
+  draftText: { color: colors.muted, fontFamily: mono, fontSize: textMetrics.fontSize, lineHeight: textMetrics.lineHeight },
   defineHint: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   defineHintExample: { color: colors.warning, fontFamily: mono, fontWeight: "700" },
   // 入力欄そのもの。中身は色分けしたトークン列で、TextInput ではない。
@@ -2569,15 +2592,15 @@ const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout) => St
   hiddenExpressionInput: { height: 1, left: 0, opacity: 0, position: "absolute", top: 0, width: 1 },
   // 式のどこが数値・単位・未登録なのかを一目で見分けられるようにする。
   expressionTokens: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", rowGap: 2 },
-  expressionPlaceholder: { color: colors.placeholder, fontFamily: mono, fontSize: EXPRESSION_FONT_SIZE, fontWeight: "600", lineHeight: EXPRESSION_LINE_HEIGHT },
-  tokenNumber: { color: colors.foreground, fontFamily: mono, fontSize: EXPRESSION_FONT_SIZE, fontWeight: "600", lineHeight: EXPRESSION_LINE_HEIGHT },
+  expressionPlaceholder: { color: colors.placeholder, fontFamily: mono, fontSize: textMetrics.fontSize, fontWeight: "600", lineHeight: textMetrics.lineHeight },
+  tokenNumber: { color: colors.foreground, fontFamily: mono, fontSize: textMetrics.fontSize, fontWeight: "600", lineHeight: textMetrics.lineHeight },
   // 単位は数値と一目で見分けられるように、文字色だけでなく薄い下地も敷く（明るいテーマでは
   // primary と foreground のコントラスト差だけでは弱かった）。**左右のpadding・marginは足さないこと**——
   // ExpressionPiece はタップ位置を「要素の幅に対する割合 × 文字数」で何文字目かに直すので、
   // 文字の幅と要素の幅がずれるとキャレットが打った場所と違う位置に入る。
-  tokenUnit: { backgroundColor: colors.primarySurface, borderRadius: 4, color: colors.primary, fontFamily: mono, fontSize: EXPRESSION_FONT_SIZE, fontWeight: "700", lineHeight: EXPRESSION_LINE_HEIGHT },
-  tokenIdentifier: { color: colors.warning, fontFamily: mono, fontSize: EXPRESSION_FONT_SIZE, fontWeight: "600", lineHeight: EXPRESSION_LINE_HEIGHT },
-  tokenOperator: { color: colors.muted, fontFamily: mono, fontSize: EXPRESSION_FONT_SIZE, fontWeight: "600", lineHeight: EXPRESSION_LINE_HEIGHT },
+  tokenUnit: { backgroundColor: colors.primarySurface, borderRadius: 4, color: colors.primary, fontFamily: mono, fontSize: textMetrics.fontSize, fontWeight: "700", lineHeight: textMetrics.lineHeight },
+  tokenIdentifier: { color: colors.warning, fontFamily: mono, fontSize: textMetrics.fontSize, fontWeight: "600", lineHeight: textMetrics.lineHeight },
+  tokenOperator: { color: colors.muted, fontFamily: mono, fontSize: textMetrics.fontSize, fontWeight: "600", lineHeight: textMetrics.lineHeight },
   // 範囲選択はキャレットではなく帯で示す（選択中はどこに挿入されるかではなく「何が置き換わるか」が要点）。
   // 単位の下地より濃くして、単位の上に帯が掛かっていることが分かるようにする。
   tokenSelected: { backgroundColor: colors.primaryBorder },
@@ -2588,7 +2611,7 @@ const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout) => St
   // 答え。marginLeft: auto で右端へ寄せ、式と同じ行に入らなければ折り返しで次の行の右端に来る。
   // 薄い・濃いは色だけで変える（大きさや太さを変えると `=` を押した瞬間に折り返しが変わる）。
   answer: { alignItems: "flex-start", flexDirection: "row", marginLeft: "auto", maxWidth: "100%", paddingLeft: 10 },
-  answerText: { color: colors.placeholder, flexShrink: 1, fontFamily: mono, fontSize: ANSWER_FONT_SIZE, fontWeight: "700", lineHeight: ANSWER_LINE_HEIGHT },
+  answerText: { color: colors.placeholder, flexShrink: 1, fontFamily: mono, fontSize: textMetrics.fontSize, fontWeight: "700", lineHeight: textMetrics.lineHeight },
   answerTextPast: { color: colors.primary },
   answerTextConfirmed: { color: colors.primaryStrong },
   answerRow: { alignItems: "flex-start", flexDirection: "row", flexShrink: 1 },
@@ -2598,9 +2621,9 @@ const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout) => St
   unitActiveText: { color: colors.onPrimary },
   unknownActive: { backgroundColor: colors.error },
   unknownActiveText: { color: colors.surface },
-  answerExponent: { flexShrink: 0, fontSize: 12, lineHeight: 14 },
+  answerExponent: { flexShrink: 0, fontSize: Math.round(textMetrics.fontSize * 0.67), lineHeight: Math.round(textMetrics.fontSize * 0.78) },
   tokenUnknownWrap: { alignItems: "center", backgroundColor: colors.errorSurface, borderColor: colors.errorBorder, borderRadius: 5, borderWidth: 1, flexDirection: "row", gap: 2, paddingHorizontal: 3 },
-  tokenUnknown: { color: colors.error, fontFamily: mono, fontSize: EXPRESSION_FONT_SIZE, fontWeight: "700", lineHeight: EXPRESSION_LINE_HEIGHT, textDecorationLine: "underline" },
+  tokenUnknown: { color: colors.error, fontFamily: mono, fontSize: textMetrics.fontSize, fontWeight: "700", lineHeight: textMetrics.lineHeight, textDecorationLine: "underline" },
 
   // カテゴリ一覧（開いているときだけ）と候補レールのまとまり。キーパッドの直上に置くときは
   // 編集キー・接頭語キーの行と同じリズムで下に余白を取る。

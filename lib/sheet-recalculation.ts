@@ -13,7 +13,8 @@ import type { Quantity, SavedConstant } from "@/lib/units";
  */
 export type SheetChange =
   | { kind: "edit"; id: string; expression: string; requestedUnit: string }
-  | { kind: "delete"; id: string };
+  | { kind: "delete"; id: string }
+  | { kind: "clear" };
 
 /** 値の表示単位と文字列を決める。言語・桁数・単位系に依存するので画面側が渡す。 */
 export type DescribeLine = (quantity: Quantity, expression: string, requestedUnit: string) => { targetUnit: string; resultText: string };
@@ -66,6 +67,8 @@ export function recalculateSheet({ history, constants, change, describe }: {
   change: SheetChange;
   describe: DescribeLine;
 }): { history: SavedCalculation[]; constants: SavedConstant[] } {
+  // 行だけを消す。保存済みの定数は、1行ずつ消したときと同じくライブラリに残す。
+  if (change.kind === "clear") return { history: [], constants: [...constants] };
   const lines = withLineNumbers(history).reverse();
   let nextConstants = [...constants];
   const saveConstant = (symbol: string, expression: string, quantity: Quantity) => {

@@ -91,7 +91,7 @@ export const EXTRA_POWER_KEYS: readonly ExpressionKey[] = [
  * `定数` パネルに出す数学定数。`π`・`e` は評価器（lib/units.ts）がそのまま読む。
  * 以前は `f(x)` の末尾にあったが、**関数ではなく値**なので定数側へ移した。
  */
-export const MATH_CONSTANT_KEYS: readonly string[] = ["π", "e"];
+export const MATH_CONSTANT_KEYS: readonly { symbol: string; value: number }[] = [{ symbol: "π", value: Math.PI }, { symbol: "e", value: Math.E }];
 
 /**
  * パネルの中のキーを何列で並べるか。`ABC` が行ごとに並ぶのと同じ見え方にするため、関数も記号も

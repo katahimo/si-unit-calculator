@@ -5,6 +5,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { AppLanguage, isAppLanguage, LANGUAGE_META, resolveDeviceLanguage } from "@/lib/i18n";
 import { UNIT_GROUP_NAMES } from "@/lib/unit-group-names";
 import { resolveDefaultMeasuringStandard, resolveDefaultUnitSystem } from "@/lib/locale-defaults";
+import { DEFAULT_EXPRESSION_TEXT_SIZE, type ExpressionTextSize, parseStoredExpressionTextSize } from "@/lib/expression-text-size";
 import { DEFAULT_RESULT_DIGITS, parseStoredResultDigits } from "@/lib/result-digits";
 import { isMeasuringStandard, MeasuringStandard, setMeasuringStandard as applyMeasuringStandard, UnitSystem } from "@/lib/units";
 
@@ -36,12 +37,14 @@ type GlobalSettings = {
    * 丸めが先に効くので、ここで止まるのは `3.677493750` のような生値だけ。
    */
   resultDigits: number;
+  expressionTextSize: ExpressionTextSize;
   isReady: boolean;
   hasSeenOnboarding: boolean;
   setLanguage: (language: AppLanguage) => Promise<void>;
   setUnitSystem: (system: UnitSystem) => Promise<void>;
   setMeasuringStandard: (standard: MeasuringStandard) => Promise<void>;
   setResultDigits: (digits: number) => Promise<void>;
+  setExpressionTextSize: (size: ExpressionTextSize) => Promise<void>;
   completeOnboarding: () => Promise<void>;
   t: (key: TranslationKey) => string;
   unitGroupLabel: (groupId: string) => string;
@@ -54,6 +57,7 @@ const UNIT_SYSTEM_KEY = "si-unit-calculator.unit-system.v1";
 const ONBOARDING_SEEN_KEY = "si-unit-calculator.onboarding-seen.v1";
 const MEASURING_STANDARD_KEY = "si-unit-calculator.measuring-standard.v1";
 const RESULT_DIGITS_KEY = "si-unit-calculator.result-digits.v1";
+const EXPRESSION_TEXT_SIZE_KEY = "si-unit-calculator.expression-text-size.v1";
 
 // 選択肢・既定値・保存値の読み戻しは lib/result-digits.ts（Reactに依存しない純データ）にある。
 // 画面（app/(tabs)/settings.tsx）が今までどおりここから引けるよう再exportしておく。
@@ -114,6 +118,11 @@ const EN_COPY = {
   resultDigitsHint: "Caps how many significant digits a result may show. Significant-figure rounding still applies when it can be read from the expression; this only stops long raw values like 3.677493750. When a result is cut short, the untrimmed value is shown underneath it. Pick “No limit” for numbers that need more than 10 digits — raw floating-point values such as 0.30000000000000004 will then show in full.",
   resultDigitsOption: "{count} digits",
   resultDigitsUnlimited: "No limit",
+  expressionTextSize: "Expression text size",
+  expressionTextSizeHint: "Size of expressions and answers in the calculator, and of expressions in notebooks.",
+  expressionTextSizeStandard: "Standard",
+  expressionTextSizeLarge: "Large",
+  expressionTextSizeExtraLarge: "Extra large",
   standardUSShort: "US",
   standardJISShort: "JIS",
   standardUS: "US customary (cup ≈ 236.6 mL)",
@@ -227,6 +236,11 @@ const COPY: Record<AppLanguage, Record<TranslationKey, string>> = {
     resultDigitsHint: "結果に出す有効数字の上限です。式から桁が読めるときは有効数字の丸めがそのまま効き、ここで止まるのは `3.677493750` のような長い生値だけです。切り詰めたときは、切り詰めていない値をその下に小さく添えます。10桁を超える数を扱うときは「丸めなし」を選んでください（倍精度の素の値がそのまま出るので `0.1 + 0.2` は `0.30000000000000004` になります）。",
     resultDigitsOption: "{count}桁",
     resultDigitsUnlimited: "丸めなし",
+    expressionTextSize: "式の文字サイズ",
+    expressionTextSizeHint: "電卓の式と答え、計算ノートの式の文字の大きさです。",
+    expressionTextSizeStandard: "標準",
+    expressionTextSizeLarge: "大",
+    expressionTextSizeExtraLarge: "特大",
     standardUSShort: "米国",
     standardJISShort: "JIS",
     standardUS: "米国基準（カップ ≈ 236.6mL）",
@@ -325,6 +339,11 @@ const COPY: Record<AppLanguage, Record<TranslationKey, string>> = {
     resultDigitsHint: "Limita cuántas cifras significativas puede mostrar un resultado. El redondeo por cifras significativas sigue aplicándose cuando se puede leer de la expresión; esto solo corta valores largos como 3,677493750. Cuando un resultado se corta, debajo aparece el valor sin cortar. Elige «Sin límite» para números de más de 10 cifras: entonces se muestran los valores brutos en coma flotante, como 0,30000000000000004.",
     resultDigitsOption: "{count} dígitos",
     resultDigitsUnlimited: "Sin límite",
+    expressionTextSize: "Tamaño del texto de las expresiones",
+    expressionTextSizeHint: "Tamaño de las expresiones y los resultados en la calculadora, y de las expresiones en los cuadernos.",
+    expressionTextSizeStandard: "Estándar",
+    expressionTextSizeLarge: "Grande",
+    expressionTextSizeExtraLarge: "Muy grande",
     standardUSShort: "EE. UU.",
     standardJISShort: "JIS",
     standardUS: "Habitual de EE. UU. (taza ≈ 236,6 mL)",
@@ -423,6 +442,11 @@ const COPY: Record<AppLanguage, Record<TranslationKey, string>> = {
     resultDigitsHint: "Limita quantos algarismos significativos um resultado pode exibir. O arredondamento por algarismos significativos continua valendo quando pode ser lido da expressão; isto só corta valores longos como 3,677493750. Quando um resultado é cortado, o valor sem corte aparece logo abaixo. Escolha «Sem limite» para números com mais de 10 algarismos: aí os valores brutos de ponto flutuante aparecem por inteiro, como 0,30000000000000004.",
     resultDigitsOption: "{count} dígitos",
     resultDigitsUnlimited: "Sem limite",
+    expressionTextSize: "Tamanho do texto das expressões",
+    expressionTextSizeHint: "Tamanho das expressões e dos resultados na calculadora, e das expressões nos cadernos.",
+    expressionTextSizeStandard: "Padrão",
+    expressionTextSizeLarge: "Grande",
+    expressionTextSizeExtraLarge: "Muito grande",
     standardUSShort: "EUA",
     standardJISShort: "JIS",
     standardUS: "Padrão dos EUA (xícara ≈ 236,6 mL)",
@@ -521,6 +545,11 @@ const COPY: Record<AppLanguage, Record<TranslationKey, string>> = {
     resultDigitsHint: "Begrenzt, wie viele signifikante Stellen ein Ergebnis anzeigen darf. Die Rundung auf signifikante Stellen greift weiterhin, wenn sie aus dem Ausdruck ablesbar ist; hier werden nur lange Rohwerte wie 3,677493750 abgeschnitten. Wird ein Ergebnis gekürzt, steht der ungekürzte Wert darunter. Für Zahlen mit mehr als 10 Stellen „Ohne Begrenzung“ wählen – dann erscheinen Gleitkomma-Rohwerte wie 0,30000000000000004 vollständig.",
     resultDigitsOption: "{count} Stellen",
     resultDigitsUnlimited: "Ohne Begrenzung",
+    expressionTextSize: "Schriftgröße der Ausdrücke",
+    expressionTextSizeHint: "Größe der Ausdrücke und Ergebnisse im Rechner sowie der Ausdrücke in den Rechenheften.",
+    expressionTextSizeStandard: "Standard",
+    expressionTextSizeLarge: "Groß",
+    expressionTextSizeExtraLarge: "Sehr groß",
     standardUSShort: "USA",
     standardJISShort: "JIS",
     standardUS: "US-Standard (Tasse ≈ 236,6 mL)",
@@ -619,6 +648,11 @@ const COPY: Record<AppLanguage, Record<TranslationKey, string>> = {
     resultDigitsHint: "Limite le nombre de chiffres significatifs qu'un résultat peut afficher. L'arrondi aux chiffres significatifs s'applique toujours lorsqu'il est lisible dans l'expression ; seules les valeurs brutes longues comme 3,677493750 sont coupées ici. Lorsqu'un résultat est coupé, la valeur non coupée apparaît en dessous. Choisissez « Sans limite » pour les nombres de plus de 10 chiffres : les valeurs brutes en virgule flottante s'affichent alors en entier, comme 0,30000000000000004.",
     resultDigitsOption: "{count} chiffres",
     resultDigitsUnlimited: "Sans limite",
+    expressionTextSize: "Taille du texte des expressions",
+    expressionTextSizeHint: "Taille des expressions et des résultats dans la calculatrice, et des expressions dans les carnets.",
+    expressionTextSizeStandard: "Standard",
+    expressionTextSizeLarge: "Grande",
+    expressionTextSizeExtraLarge: "Très grande",
     standardUSShort: "É.-U.",
     standardJISShort: "JIS",
     standardUS: "Norme américaine (tasse ≈ 236,6 mL)",
@@ -693,6 +727,7 @@ export function GlobalSettingsProvider({ children }: { children: ReactNode }) {
   const [unitSystem, setUnitSystemState] = useState<UnitSystem>(() => resolveDefaultUnitSystem(deviceLocale));
   const [measuringStandard, setMeasuringStandardState] = useState<MeasuringStandard>(() => resolveDefaultMeasuringStandard(deviceLocale, defaultLanguage));
   const [resultDigits, setResultDigitsState] = useState<number>(DEFAULT_RESULT_DIGITS);
+  const [expressionTextSize, setExpressionTextSizeState] = useState<ExpressionTextSize>(DEFAULT_EXPRESSION_TEXT_SIZE);
   const [isReady, setIsReady] = useState(false);
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState(false);
 
@@ -707,8 +742,8 @@ export function GlobalSettingsProvider({ children }: { children: ReactNode }) {
     // （同じ関数の中で）反映させる。useEffectの依存配列経由で追従させると1回分遅れて反映される。
     applyMeasuringStandard(storedPreferencesRef.current.measuringStandard ?? resolveDefaultMeasuringStandard(deviceLocale, defaultLanguage));
 
-    Promise.all([AsyncStorage.getItem(LANGUAGE_KEY), AsyncStorage.getItem(UNIT_SYSTEM_KEY), AsyncStorage.getItem(ONBOARDING_SEEN_KEY), AsyncStorage.getItem(MEASURING_STANDARD_KEY), AsyncStorage.getItem(RESULT_DIGITS_KEY)])
-      .then(([storedLanguage, storedUnitSystem, storedOnboardingSeen, storedMeasuringStandard, storedResultDigits]) => {
+    Promise.all([AsyncStorage.getItem(LANGUAGE_KEY), AsyncStorage.getItem(UNIT_SYSTEM_KEY), AsyncStorage.getItem(ONBOARDING_SEEN_KEY), AsyncStorage.getItem(MEASURING_STANDARD_KEY), AsyncStorage.getItem(RESULT_DIGITS_KEY), AsyncStorage.getItem(EXPRESSION_TEXT_SIZE_KEY)])
+      .then(([storedLanguage, storedUnitSystem, storedOnboardingSeen, storedMeasuringStandard, storedResultDigits, storedExpressionTextSize]) => {
         const resolvedLanguage = isAppLanguage(storedLanguage) ? storedLanguage : defaultLanguage;
         if (isAppLanguage(storedLanguage)) setLanguageState(storedLanguage);
         if (storedOnboardingSeen === "true") setHasSeenOnboarding(true);
@@ -722,6 +757,7 @@ export function GlobalSettingsProvider({ children }: { children: ReactNode }) {
         applyMeasuringStandard(resolvedStandard);
         setMeasuringStandardState(resolvedStandard);
         setResultDigitsState(parseStoredResultDigits(storedResultDigits));
+        setExpressionTextSizeState(parseStoredExpressionTextSize(storedExpressionTextSize));
       })
       .catch(() => undefined)
       .finally(() => setIsReady(true));
@@ -750,6 +786,11 @@ export function GlobalSettingsProvider({ children }: { children: ReactNode }) {
   const setResultDigits = useCallback(async (nextDigits: number) => {
     setResultDigitsState(nextDigits);
     await AsyncStorage.setItem(RESULT_DIGITS_KEY, String(nextDigits));
+  }, []);
+
+  const setExpressionTextSize = useCallback(async (nextSize: ExpressionTextSize) => {
+    setExpressionTextSizeState(nextSize);
+    await AsyncStorage.setItem(EXPRESSION_TEXT_SIZE_KEY, nextSize);
   }, []);
 
   const completeOnboarding = useCallback(async () => {
@@ -783,10 +824,12 @@ export function GlobalSettingsProvider({ children }: { children: ReactNode }) {
     setMeasuringStandard,
     resultDigits,
     setResultDigits,
+    expressionTextSize,
+    setExpressionTextSize,
     completeOnboarding,
     t: (key) => COPY[language][key],
     unitGroupLabel: (groupId) => GROUP_NAMES[groupId]?.[language] ?? groupId,
-  }), [completeOnboarding, currencyCode, hasSeenOnboarding, isReady, language, locale, measuringStandard, regionCode, resultDigits, setLanguage, setMeasuringStandard, setResultDigits, setUnitSystem, unitSystem]);
+  }), [completeOnboarding, currencyCode, expressionTextSize, hasSeenOnboarding, isReady, language, locale, measuringStandard, regionCode, resultDigits, setExpressionTextSize, setLanguage, setMeasuringStandard, setResultDigits, setUnitSystem, unitSystem]);
 
   return <GlobalSettingsContext.Provider value={value}>{children}</GlobalSettingsContext.Provider>;
 }
