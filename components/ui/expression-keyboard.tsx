@@ -1,11 +1,13 @@
-import { memo, useMemo, useState, type ReactNode } from "react";
+// 画面の中で最も多く作り直される部品なので、className を使わないこのファイルでは NativeWind の包みを外す。
+/** @jsxImportSource react */
+import { memo, type Ref, useCallback, useImperativeHandle, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { type ThemeColorPalette } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
 import { type CalculatorLayout, scaleFontSizes } from "@/lib/calculator-layout";
-import { ALPHABET_ROWS, EXPRESSION_CELLS, EXPRESSION_KEY_COLUMNS, FUNCTION_KEY_COLUMNS, KEY_CELL_PADDING, MATH_CONSTANT_KEYS, OPERATOR_KEYS, POWER_KEYS, PREFIX_KEYS, SHIFT_KEY, SYMBOL_KEY_COLUMNS, type ExpressionKey, type KeyboardTool } from "@/lib/expression-keyboard";
+import { ALPHABET_ROWS, EXPRESSION_CELLS, EXPRESSION_FUNCTION_KEYS, EXPRESSION_KEY_COLUMNS, EXTRA_POWER_KEYS, FUNCTION_KEY_COLUMNS, KEY_CELL_PADDING, MATH_CONSTANT_KEYS, OPERATOR_KEYS, PREFIX_KEYS, SHIFT_KEY, SYMBOL_KEY_COLUMNS, type ExpressionKey, type KeyboardTool } from "@/lib/expression-keyboard";
 import { FORMULA_CHARACTER_GROUPS, type FormulaCharacterGroupId } from "@/lib/formula-characters";
 import { MATH_FUNCTION_KEYS } from "@/lib/math-functions";
 import { type AppLanguage } from "@/lib/i18n";
@@ -15,9 +17,9 @@ const mono = Platform.select({ ios: "Menlo", android: "monospace", default: "mon
 
 // 英語のキー集合を正にして、言語を足したときにキー漏れがその言語のブロックで型エラーになるようにする。
 const EN_COPY = {
-  caretLeft: "Move cursor left", caretRight: "Move cursor right", keyboardKey: "System keyboard",
+  caretLeft: "Move cursor left", caretRight: "Move cursor right", recallOlder: "Previous calculation", recallNewer: "Next calculation", keyboardKey: "System keyboard",
   deleteKey: "Delete", clearAllKey: "Clear all", submitKey: "Equals", doneKey: "Done",
-  toolConstants: "Constants", toolPowers: "Powers and exponents", toolFunctions: "Math functions", toolSymbols: "Subscripts and Greek letters", toolAlphabet: "Letters", toolUnits: "Units",
+  toolConstants: "Constants", toolFunctions: "Math functions", toolSymbols: "Subscripts and Greek letters", toolAlphabet: "Letters", toolUnits: "Units",
   unitsShort: "Unit", constantsShort: "Const", shift: "Shift",
   subscriptDigits: "Subscript digits", subscriptLetters: "Subscript letters", greekLower: "Greek (lowercase)", greekUpper: "Greek (uppercase)",
   editConstants: "Edit constants", editConstantsDone: "Done editing constants", newConstant: "New constant",
@@ -25,41 +27,41 @@ const EN_COPY = {
 const COPY: Record<AppLanguage, Record<keyof typeof EN_COPY, string>> = {
   en: EN_COPY,
   ja: {
-    caretLeft: "カーソルを左へ", caretRight: "カーソルを右へ", keyboardKey: "端末のキーボード",
+    caretLeft: "カーソルを左へ", caretRight: "カーソルを右へ", recallOlder: "前の計算を呼び出す", recallNewer: "次の計算を呼び出す", keyboardKey: "端末のキーボード",
     deleteKey: "一文字削除", clearAllKey: "全消去", submitKey: "計算", doneKey: "確定",
-    toolConstants: "定数", toolPowers: "べき乗・指数", toolFunctions: "数学関数", toolSymbols: "下付き文字・ギリシャ文字", toolAlphabet: "英字", toolUnits: "単位",
+    toolConstants: "定数", toolFunctions: "数学関数", toolSymbols: "下付き文字・ギリシャ文字", toolAlphabet: "英字", toolUnits: "単位",
     unitsShort: "単位", constantsShort: "定数", shift: "大文字",
     subscriptDigits: "下付き数字", subscriptLetters: "下付き文字", greekLower: "ギリシャ文字（小文字）", greekUpper: "ギリシャ文字（大文字）",
     editConstants: "定数を編集", editConstantsDone: "定数の編集を終える", newConstant: "新しい定数",
   },
   es: {
-    caretLeft: "Mover el cursor a la izquierda", caretRight: "Mover el cursor a la derecha", keyboardKey: "Teclado del sistema",
+    caretLeft: "Mover el cursor a la izquierda", caretRight: "Mover el cursor a la derecha", recallOlder: "Cálculo anterior", recallNewer: "Cálculo siguiente", keyboardKey: "Teclado del sistema",
     deleteKey: "Eliminar", clearAllKey: "Borrar todo", submitKey: "Calcular", doneKey: "Listo",
-    toolConstants: "Constantes", toolPowers: "Potencias y exponentes", toolFunctions: "Funciones matemáticas", toolSymbols: "Subíndices y letras griegas", toolAlphabet: "Letras", toolUnits: "Unidades",
+    toolConstants: "Constantes", toolFunctions: "Funciones matemáticas", toolSymbols: "Subíndices y letras griegas", toolAlphabet: "Letras", toolUnits: "Unidades",
     unitsShort: "Unid.", constantsShort: "Const.", shift: "Mayúsculas",
     subscriptDigits: "Dígitos en subíndice", subscriptLetters: "Letras en subíndice", greekLower: "Griego (minúsculas)", greekUpper: "Griego (mayúsculas)",
     editConstants: "Editar constantes", editConstantsDone: "Terminar de editar", newConstant: "Nueva constante",
   },
   "pt-BR": {
-    caretLeft: "Mover o cursor para a esquerda", caretRight: "Mover o cursor para a direita", keyboardKey: "Teclado do sistema",
+    caretLeft: "Mover o cursor para a esquerda", caretRight: "Mover o cursor para a direita", recallOlder: "Cálculo anterior", recallNewer: "Próximo cálculo", keyboardKey: "Teclado do sistema",
     deleteKey: "Excluir", clearAllKey: "Limpar tudo", submitKey: "Calcular", doneKey: "Concluído",
-    toolConstants: "Constantes", toolPowers: "Potências e expoentes", toolFunctions: "Funções matemáticas", toolSymbols: "Subscritos e letras gregas", toolAlphabet: "Letras", toolUnits: "Unidades",
+    toolConstants: "Constantes", toolFunctions: "Funções matemáticas", toolSymbols: "Subscritos e letras gregas", toolAlphabet: "Letras", toolUnits: "Unidades",
     unitsShort: "Unid.", constantsShort: "Const.", shift: "Maiúsculas",
     subscriptDigits: "Dígitos subscritos", subscriptLetters: "Letras subscritas", greekLower: "Grego (minúsculas)", greekUpper: "Grego (maiúsculas)",
     editConstants: "Editar constantes", editConstantsDone: "Concluir a edição", newConstant: "Nova constante",
   },
   de: {
-    caretLeft: "Cursor nach links", caretRight: "Cursor nach rechts", keyboardKey: "Systemtastatur",
+    caretLeft: "Cursor nach links", caretRight: "Cursor nach rechts", recallOlder: "Vorherige Berechnung", recallNewer: "Nächste Berechnung", keyboardKey: "Systemtastatur",
     deleteKey: "Rücktaste", clearAllKey: "Alles löschen", submitKey: "Berechnen", doneKey: "Fertig",
-    toolConstants: "Konstanten", toolPowers: "Potenzen und Exponenten", toolFunctions: "Mathematische Funktionen", toolSymbols: "Tiefgestellte Zeichen und griechische Buchstaben", toolAlphabet: "Buchstaben", toolUnits: "Einheiten",
+    toolConstants: "Konstanten", toolFunctions: "Mathematische Funktionen", toolSymbols: "Tiefgestellte Zeichen und griechische Buchstaben", toolAlphabet: "Buchstaben", toolUnits: "Einheiten",
     unitsShort: "Einh.", constantsShort: "Konst.", shift: "Großschreibung",
     subscriptDigits: "Tiefgestellte Ziffern", subscriptLetters: "Tiefgestellte Buchstaben", greekLower: "Griechisch (klein)", greekUpper: "Griechisch (groß)",
     editConstants: "Konstanten bearbeiten", editConstantsDone: "Bearbeiten beenden", newConstant: "Neue Konstante",
   },
   fr: {
-    caretLeft: "Déplacer le curseur vers la gauche", caretRight: "Déplacer le curseur vers la droite", keyboardKey: "Clavier du système",
+    caretLeft: "Déplacer le curseur vers la gauche", caretRight: "Déplacer le curseur vers la droite", recallOlder: "Calcul précédent", recallNewer: "Calcul suivant", keyboardKey: "Clavier du système",
     deleteKey: "Supprimer", clearAllKey: "Tout effacer", submitKey: "Calculer", doneKey: "Terminé",
-    toolConstants: "Constantes", toolPowers: "Puissances et exposants", toolFunctions: "Fonctions mathématiques", toolSymbols: "Indices et lettres grecques", toolAlphabet: "Lettres", toolUnits: "Unités",
+    toolConstants: "Constantes", toolFunctions: "Fonctions mathématiques", toolSymbols: "Indices et lettres grecques", toolAlphabet: "Lettres", toolUnits: "Unités",
     unitsShort: "Unité", constantsShort: "Const.", shift: "Majuscules",
     subscriptDigits: "Chiffres en indice", subscriptLetters: "Lettres en indice", greekLower: "Grec (minuscules)", greekUpper: "Grec (majuscules)",
     editConstants: "Modifier les constantes", editConstantsDone: "Terminer la modification", newConstant: "Nouvelle constante",
@@ -73,9 +75,9 @@ type Props = {
   /** 開いているパネル。null は畳んだ状態。親が持つ（未対応単位のタップで「単位」へ切り替える等、外から動かす場面があるため）。 */
   tool: KeyboardTool | null;
   onToolChange: (tool: KeyboardTool | null) => void;
-  /** キーパッド本体の20キー（数字・演算子・括弧・⌫・AC・=）。 */
+  /** キーパッド本体（数字・演算子・⌫・AC・=）と、その上の行（√・べき乗・括弧）。 */
   onKey: (key: string) => void;
-  /** パネルのチップ（べき乗・関数・記号・英字）。接頭語の意味を持たない素の挿入。 */
+  /** パネルのチップ（関数・記号・英字）。接頭語の意味を持たない素の挿入。 */
   onInsert: (text: string) => void;
   /** 接頭語キー。電卓ではトグル（同じキーで取り消し）なので素の挿入と分けてある。 */
   onPrefix: (prefix: string) => void;
@@ -83,14 +85,19 @@ type Props = {
   onMoveCaret: (delta: 1 | -1) => void;
   caretAtStart?: boolean;
   caretAtEnd?: boolean;
+  /** `▲ ▼`。過去の計算を持つ電卓だけが渡す。渡さなければ `◀ ▶` だけを出す。useMemo すること。 */
+  recall?: { canGoOlder: boolean; canGoNewer: boolean; onStep: (direction: "older" | "newer") => void };
+  /** カーソル行の左側・右端に置くもの（電卓はサンプルと履歴、ノートは編集中の欄名と閉じるボタン）。 */
+  caretRowLeading?: ReactNode;
+  caretRowTrailing?: ReactNode;
   /** 進数入力モードなど、そのキーが今は使えないとき true。 */
   isKeyDisabled?: (key: string) => boolean;
-  /** パネル（べき乗・関数・記号・英字・接頭語）を丸ごと使えなくする（進数入力モード中）。 */
+  /** パネル（関数・記号・英字・接頭語）を丸ごと使えなくする（進数入力モード中）。 */
   panelsDisabled?: boolean;
   /** 「単位」パネルの接頭語行の下に出す中身（ノートの単位レール。電卓は入力欄の直下に出すので渡さない）。 */
   unitPanel?: ReactNode;
   /**
-   * 「定数」パネルに π・e の後ろへ並べる名前。電卓は保存済みの定数と直近の計算結果（a1…）、
+   * 「定数」パネルに π・e の後ろへ並べる名前。電卓は保存済みの定数、
    * ノートはその手順から参照できる記号。**渡さなければ数学定数だけ**が出る。
    */
   constants?: readonly { symbol: string; hint?: string }[];
@@ -119,7 +126,6 @@ type Props = {
 
 const TOOLS: readonly { id: KeyboardTool; label: string }[] = [
   { id: "constants", label: "" },
-  { id: "powers", label: "xⁿ" },
   { id: "functions", label: "f(x)" },
   { id: "symbols", label: "αβ" },
   { id: "alphabet", label: "ABC" },
@@ -127,18 +133,18 @@ const TOOLS: readonly { id: KeyboardTool; label: string }[] = [
 ];
 
 /**
- * 電卓と計算ノートが共用する式キーボード。上から ツール行 → 選んだツールのパネル → 5×4のキーパッド。
+ * 電卓と計算ノートが共用する式キーボード。上から カーソル行 → 選んだツールのパネル → ツール行 → 関数の行 → 5列4段のキーパッド。
  *
  * 【なぜ1つにしたか】電卓は編集キー行・接頭語行・単位レール・キーパッドを別々に積み、ノートは別配置の
  * キーパッドを持っていて「画面ごとにキー配置が違う」と指摘された。並びをここに閉じれば、片方に足した
  * 入力手段（関数・記号・英字）が必ずもう片方でも使える。
  *
- * 【ツール行の考え方】常に見えるのはキャレット移動と各パネルの入口だけ。べき乗・関数・記号・英字・
- * 単位は**どれか1つのパネルだけ**を開く（縦に積むと画面の低い端末でキーパッドがタブバーに潜る）。
+ * 【ツール行の考え方】置くのは各パネルの入口だけ。関数・記号・英字・単位は**どれか1つのパネルだけ**を
+ * 開く（縦に積むと画面の低い端末でキーパッドがタブバーに潜る）。
  * 同じツールをもう一度押すと畳む。既定は「単位」（この電卓の主用途）。
  *
- * 【なぜツール行がパネルの「下」にあるか】上に置くと、開いたパネルの高さ（`xⁿ` は1行・`f(x)` と
- * `ABC` は3行・`αβ` はタブ＋3行）ぶんツール行そのものが上下に動き、**次に押したいツールのキーが
+ * 【なぜツール行がパネルの「下」にあるか】上に置くと、開いたパネルの高さ（`f(x)` は3行・
+ * `ABC` は4行・`αβ` はタブ＋3行）ぶんツール行そのものが上下に動き、**次に押したいツールのキーが
  * 押すたびに逃げる**（実機で指摘された）。キーパッドは画面の下端に固定なので、ツール行をその直上に
  * 置けば位置が変わらない。動くのはパネルの上端＝`middle`（結果カード）の高さだけで、そこは元々
  * 伸縮する場所。**この順序を入れ替えないこと。**
@@ -146,17 +152,138 @@ const TOOLS: readonly { id: KeyboardTool; label: string }[] = [
 export const ExpressionKeyboard = memo(function ExpressionKeyboard({
   language, layout, tool, onToolChange, onKey, onInsert, onPrefix, activePrefix = null, onMoveCaret, caretAtStart = false, caretAtEnd = false,
   isKeyDisabled, panelsDisabled = false, unitPanel, constants, constantActions, aboveKeypad, isOsKeyboardActive = false, onToggleOsKeyboard, style,
+  recall, caretRowLeading, caretRowTrailing,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors, layout), [colors, layout]);
   const copy = COPY[language];
+
+  // 式を書き換えるキーは、必ず InputGate を通して1つずつ処理する。親が渡す関数は最新のものを ref で呼ぶ。
+  const gateRef = useRef<InputGateHandle>(null);
+  const actionsRef = useRef({ onInsert, onKey, onMoveCaret, onPrefix, onStep: recall?.onStep });
+  useInsertionEffect(() => {
+    actionsRef.current = { onInsert, onKey, onMoveCaret, onPrefix, onStep: recall?.onStep };
+  });
+  const queueKey = useCallback((key: string) => gateRef.current?.run(() => actionsRef.current.onKey(key)), []);
+  const queueInsert = useCallback((text: string) => gateRef.current?.run(() => actionsRef.current.onInsert(text)), []);
+  const queuePrefix = useCallback((prefix: string) => gateRef.current?.run(() => actionsRef.current.onPrefix(prefix)), []);
+  const queueCaret = (delta: 1 | -1) => gateRef.current?.run(() => actionsRef.current.onMoveCaret(delta));
+  const queueStep = (direction: "older" | "newer") => gateRef.current?.run(() => actionsRef.current.onStep?.(direction));
+
+  const caretKey = { colors, isWide: !caretRowLeading, styles };
+
+  return (
+    <View style={style}>
+      <InputGate ref={gateRef} />
+      {/* カーソルキーは式の側（最上段）にまとめる。文字を入れるキーと混ぜると、数字を打つ指が当たる。 */}
+      <View style={styles.caretRow}>
+        {caretRowLeading ? <View style={styles.caretRowLeading}>{caretRowLeading}</View> : null}
+        {recall ? <CaretKey {...caretKey} disabled={!recall.canGoOlder} icon="chevron.up" label={copy.recallOlder} onPress={() => queueStep("older")} /> : null}
+        {recall ? <CaretKey {...caretKey} disabled={!recall.canGoNewer} icon="chevron.down" label={copy.recallNewer} onPress={() => queueStep("newer")} /> : null}
+        <CaretKey {...caretKey} disabled={caretAtStart} icon="chevron.left" label={copy.caretLeft} onPress={() => queueCaret(-1)} />
+        <CaretKey {...caretKey} disabled={caretAtEnd} icon="chevron.right" label={copy.caretRight} onPress={() => queueCaret(1)} />
+        {caretRowTrailing}
+      </View>
+      {/* カーソルが式の端に来るたびに上の行の無効・有効が変わる。パネルまで描き直さないよう分けてある。 */}
+      <KeyboardPanels
+        activePrefix={activePrefix}
+        colors={colors}
+        constantActions={constantActions}
+        constants={constants}
+        copy={copy}
+        isOsKeyboardActive={isOsKeyboardActive}
+        layout={layout}
+        onInsert={queueInsert}
+        onPrefix={queuePrefix}
+        onToggleOsKeyboard={onToggleOsKeyboard}
+        onToolChange={onToolChange}
+        panelsDisabled={panelsDisabled}
+        styles={styles}
+        tool={tool}
+        unitPanel={unitPanel}
+      />
+      {aboveKeypad}
+      <KeypadGrid colors={colors} copy={copy} isKeyDisabled={isKeyDisabled} onKey={queueKey} styles={styles} />
+    </View>
+  );
+});
+
+type CaretKeyProps = {
+  colors: ThemeColorPalette;
+  disabled: boolean;
+  icon: "chevron.up" | "chevron.down" | "chevron.left" | "chevron.right";
+  isWide: boolean;
+  label: string;
+  onPress: () => void;
+  styles: ReturnType<typeof createStyles>;
+};
+
+function CaretKey({ colors, disabled, icon, isWide, label, onPress, styles }: CaretKeyProps) {
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      disabled={disabled}
+      hitSlop={2}
+      onPress={onPress}
+      style={({ pressed }) => [styles.caretMoveKey, isWide && styles.caretMoveKeyWide, disabled && styles.keyDisabled, pressed && styles.keyPressed]}
+    >
+      <IconSymbol name={icon} size={20} color={colors.caret} />
+    </Pressable>
+  );
+}
+
+type InputGateHandle = { run: (task: () => void) => void };
+
+/**
+ * キーの処理を1つずつ順に行う門。前のキーの結果が画面に反映されるまで、次のキーを待たせる。
+ *
+ * キーの処理は「いまの式」を描画のときの値から読む。続けて打つと、反映の前に次のキーが届いて古い式を元に
+ * 書き換え、直前の1文字が消える（実機で `12345678` が `134678` になった）。処理と同じタイミングで `turn` を
+ * 進め、それが画面に出たら反映済みと見なす。キーボード本体を描き直さないよう、state はここに閉じる。
+ */
+function InputGate({ ref }: { ref: Ref<InputGateHandle> }) {
+  const [turn, setTurn] = useState(0);
+  const latestTurnRef = useRef(0);
+  const isBusyRef = useRef(false);
+  const queueRef = useRef<(() => void)[]>([]);
+  const start = useCallback((task: () => void) => {
+    isBusyRef.current = true;
+    latestTurnRef.current += 1;
+    setTurn(latestTurnRef.current);
+    task();
+  }, []);
+  useImperativeHandle(ref, () => ({
+    run: (task) => {
+      if (isBusyRef.current) queueRef.current.push(task);
+      else start(task);
+    },
+  }), [start]);
+  useLayoutEffect(() => {
+    if (turn !== latestTurnRef.current) return;
+    isBusyRef.current = false;
+    const next = queueRef.current.shift();
+    if (next) start(next);
+  }, [start, turn]);
+  return null;
+}
+
+type KeyboardPanelsProps = Pick<Props, "activePrefix" | "constantActions" | "constants" | "isOsKeyboardActive" | "layout" | "onInsert" | "onPrefix" | "onToggleOsKeyboard" | "onToolChange" | "panelsDisabled" | "tool" | "unitPanel"> & {
+  colors: ThemeColorPalette;
+  copy: Record<keyof typeof EN_COPY, string>;
+  styles: ReturnType<typeof createStyles>;
+};
+
+/** 開いているパネルとツール行。 */
+const KeyboardPanels = memo(function KeyboardPanels({
+  activePrefix, colors, constantActions, constants, copy, isOsKeyboardActive, layout, onInsert, onPrefix, onToggleOsKeyboard, onToolChange, panelsDisabled, styles, tool, unitPanel,
+}: KeyboardPanelsProps) {
   const [symbolGroupId, setSymbolGroupId] = useState<FormulaCharacterGroupId>(FORMULA_CHARACTER_GROUPS[0].id);
   // 英字パネルの ⇧。**1文字ぶんではなく固定のトグル**——`MPa`・`kWh`・`GPa` のように大文字が
   // 続く単位記号が多く、1文字ごとに戻ると押し直しになる（実機で指摘された）。
   const [shift, setShift] = useState(false);
 
   const toolLabel = (id: KeyboardTool) =>
-    id === "powers" ? copy.toolPowers : id === "constants" ? copy.toolConstants : id === "functions" ? copy.toolFunctions : id === "symbols" ? copy.toolSymbols : id === "alphabet" ? copy.toolAlphabet : copy.toolUnits;
+    id === "constants" ? copy.toolConstants : id === "functions" ? copy.toolFunctions : id === "symbols" ? copy.toolSymbols : id === "alphabet" ? copy.toolAlphabet : copy.toolUnits;
   const symbolGroupLabel = (id: FormulaCharacterGroupId) =>
     id === "subscriptDigits" ? copy.subscriptDigits : id === "subscriptLetters" ? copy.subscriptLetters : id === "greekLower" ? copy.greekLower : copy.greekUpper;
 
@@ -179,15 +306,6 @@ export const ExpressionKeyboard = memo(function ExpressionKeyboard({
 
   const renderPanel = () => {
     if (!tool || panelsDisabled) return null;
-    if (tool === "powers") {
-      return panelRows(POWER_KEYS.map((key) => (
-        <View key={key.label} style={scrollPanels ? styles.scrollCell : styles.functionCell}>
-          <Pressable accessibilityLabel={key.insert} hitSlop={KEY_CELL_PADDING} onPress={() => onInsert(key.insert)} style={({ pressed }) => [styles.panelGridKey, pressed && styles.pressed]}>
-            <Text numberOfLines={1} style={styles.functionKeyText}>{key.label}</Text>
-          </Pressable>
-        </View>
-      )));
-    }
     if (tool === "constants") {
       // 数学定数（π・e）と、画面が渡す「今その式で使える名前」（電卓は保存済みの定数、ノートは
       // その手順から参照できるローカル定数と先行手順の記号）を1つのグリッドに並べる。
@@ -246,10 +364,11 @@ export const ExpressionKeyboard = memo(function ExpressionKeyboard({
       return panelRows(cells);
     }
     if (tool === "functions") {
-      return panelRows(MATH_FUNCTION_KEYS.map((item) => (
-        <View key={item} style={scrollPanels ? styles.scrollCell : styles.functionCell}>
-          <Pressable accessibilityLabel={item} hitSlop={KEY_CELL_PADDING} onPress={() => onInsert(item)} style={({ pressed }) => [styles.panelGridKey, pressed && styles.pressed]}>
-            <Text numberOfLines={1} style={styles.functionKeyText}>{item}</Text>
+      const items: readonly ExpressionKey[] = [...MATH_FUNCTION_KEYS.map((label) => ({ label })), ...EXTRA_POWER_KEYS];
+      return panelRows(items.map((item) => (
+        <View key={item.label} style={scrollPanels ? styles.scrollCell : styles.functionCell}>
+          <Pressable accessibilityLabel={item.label} hitSlop={KEY_CELL_PADDING} onPress={() => onInsert(item.insert ?? item.label)} style={({ pressed }) => [styles.panelGridKey, pressed && styles.pressed]}>
+            <Text numberOfLines={1} style={styles.functionKeyText}>{item.label}</Text>
           </Pressable>
         </View>
       )));
@@ -355,11 +474,9 @@ export const ExpressionKeyboard = memo(function ExpressionKeyboard({
   };
 
   return (
-    <View style={style}>
+    <>
       {renderPanel()}
-      {/* ツール行はパネルの入口だけに絞る。キャレット移動（`◀ ▶`）はキーパッド本体へ移した——
-          用途が違う（パネルを開かず式を直接動かす）うえ、ここに置くと枠を2つ食って
-          1キーが窄くなる。 */}
+      {/* ツール行はパネルの入口だけに絞る。 */}
       <View style={styles.toolRow}>
         {TOOLS.map((entry) => {
           const active = tool === entry.id && !panelsDisabled;
@@ -389,20 +506,15 @@ export const ExpressionKeyboard = memo(function ExpressionKeyboard({
           </Pressable>
         ) : null}
       </View>
-      {aboveKeypad}
-      <KeypadGrid caretAtEnd={caretAtEnd} caretAtStart={caretAtStart} colors={colors} copy={copy} isKeyDisabled={isKeyDisabled} onKey={onKey} onMoveCaret={onMoveCaret} styles={styles} />
-    </View>
+    </>
   );
 });
 
 type KeypadGridProps = {
-  caretAtEnd: boolean;
-  caretAtStart: boolean;
   colors: ThemeColorPalette;
   copy: Record<keyof typeof EN_COPY, string>;
   isKeyDisabled?: (key: string) => boolean;
   onKey: (key: string) => void;
-  onMoveCaret: (delta: 1 | -1) => void;
   styles: ReturnType<typeof createStyles>;
 };
 
@@ -410,19 +522,16 @@ type KeypadGridProps = {
  * キーパッド本体。式を1文字打つたびに親が再レンダーされても、ここは props（進数モードの判定関数と
  * 固定参照のハンドラ）が変わらない限り作り直さない（電卓の実機で1打鍵あたり100ms超の主因だった）。
  */
-const KeypadGrid = memo(function KeypadGrid({ caretAtEnd, caretAtStart, colors, copy, isKeyDisabled, onKey, onMoveCaret, styles }: KeypadGridProps) {
-  const renderKey = (entry: ExpressionKey, half: boolean) => {
+const KeypadGrid = memo(function KeypadGrid({ colors, copy, isKeyDisabled, onKey, styles }: KeypadGridProps) {
+  const renderKey = (entry: ExpressionKey, compact: boolean) => {
     const text = entry.insert ?? entry.label;
     const isOperator = OPERATOR_KEYS.has(entry.label);
-    // キャレット移動は式を動かすだけなので、桁しか受け付けない進数入力モードでも使える。
-    // 端に着いているときだけ押せなくする。
-    const isCaret = entry.action !== undefined;
-    const disabled = isCaret ? (entry.action === "caretLeft" ? caretAtStart : caretAtEnd) : (isKeyDisabled?.(text) ?? false);
+    const isSubmit = entry.label === "=";
+    const disabled = isKeyDisabled?.(text) ?? false;
     const label =
       entry.label === "⌫" ? copy.deleteKey
       : entry.label === "AC" ? copy.clearAllKey
-      : entry.action === "caretLeft" ? copy.caretLeft
-      : entry.action === "caretRight" ? copy.caretRight
+      : isSubmit ? copy.submitKey
       : entry.label;
     return (
       <Pressable
@@ -430,32 +539,26 @@ const KeypadGrid = memo(function KeypadGrid({ caretAtEnd, caretAtStart, colors, 
         disabled={disabled}
         hitSlop={KEY_CELL_PADDING}
         key={entry.label}
-        onPress={() => (entry.action ? onMoveCaret(entry.action === "caretLeft" ? -1 : 1) : onKey(text))}
-        style={({ pressed }) => [styles.key, half && styles.keyHalf, isOperator && styles.keyOperator, isCaret && styles.keyCaret, disabled && styles.keyDisabled, pressed && styles.keyPressed]}
+        onPress={() => onKey(text)}
+        style={({ pressed }) => [styles.key, compact && styles.keyCompact, isOperator && styles.keyOperator, isSubmit && styles.keySubmit, disabled && styles.keyDisabled, pressed && styles.keyPressed]}
       >
         {entry.label === "⌫" ? (
           <IconSymbol name="delete.left" size={20} color={colors.muted} />
-        ) : entry.action ? (
-          <IconSymbol name={entry.action === "caretLeft" ? "chevron.left" : "chevron.right"} size={18} color={colors.muted} />
         ) : (
-          <Text numberOfLines={1} style={[styles.keyText, isOperator && styles.keyTextAccent]}>{entry.label}</Text>
+          <Text numberOfLines={1} style={[styles.keyText, compact && styles.keyTextCompact, isOperator && styles.keyTextAccent, isSubmit && styles.keyTextSubmit, entry.label === "×10ⁿ" && styles.keyTextSmall]}>{entry.label}</Text>
         )}
       </Pressable>
     );
   };
   return (
-    <View style={styles.keypad}>
-      {EXPRESSION_CELLS.map((cell, index) => (
-        <View key={index} style={styles.keyCell}>
-          {"split" in cell ? (
-            // 括弧だけは1セルを半分ずつ分け合う（`(` と `)` は必ず対で打つので隣り合っていた方が早い）。
-            <View style={styles.keySplit}>{cell.split.map((entry) => renderKey(entry, true))}</View>
-          ) : (
-            renderKey(cell.key, false)
-          )}
-        </View>
-      ))}
-    </View>
+    <>
+      <View style={styles.functionRow}>{EXPRESSION_FUNCTION_KEYS.map((entry) => renderKey(entry, true))}</View>
+      <View style={styles.keypad}>
+        {EXPRESSION_CELLS.map((cell) => (
+          <View key={cell.label} style={[styles.keyCell, cell.span === 2 && styles.keyCellWide]}>{renderKey(cell, false)}</View>
+        ))}
+      </View>
+    </>
   );
 });
 
@@ -500,18 +603,24 @@ const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout) => St
   unitPanel: {},
   keypad: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -KEY_CELL_PADDING },
   keyCell: { padding: KEY_CELL_PADDING, width: `${100 / EXPRESSION_KEY_COLUMNS}%` },
+  keyCellWide: { width: `${200 / EXPRESSION_KEY_COLUMNS}%` },
   key: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 12, borderWidth: 1, height: layout.keyHeight, justifyContent: "center" },
   keyOperator: { backgroundColor: colors.primarySurface, borderColor: colors.primaryBorder },
-  // **キャレット移動は加減乗除と用途が違う**（式に文字を足さず、入れる場所を動かすだけ）ので、
-  // 演算子の青とは別のグレー系にする。`⌫` と同じ「編集する側のキー」に見えるのが狙い。
-  keyCaret: { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
-  // 括弧の2つ割り。セルの中で横に並べ、隙間だけ空ける。
-  keySplit: { flexDirection: "row", gap: 2 },
-  keyHalf: { flex: 1 },
+  // カーソルキー。入力欄のキャレットと同じ色にして、何を動かすキーかを示す。
+  caretRow: { alignItems: "center", flexDirection: "row", gap: layout.keyRowGap, marginBottom: layout.keyRowGap - 2 },
+  caretRowLeading: { alignItems: "center", flex: 1, flexDirection: "row", gap: 6, minWidth: 0 },
+  caretMoveKey: { alignItems: "center", backgroundColor: colors.caretSurface, borderColor: colors.caretBorder, borderRadius: 8, borderWidth: 1, height: layout.keyRowMinHeight, justifyContent: "center", width: 36 },
+  caretMoveKeyWide: { flex: 1 },
+  keySubmit: { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill },
+  // 数字キーの上の低い行（√・べき乗・括弧・キャレット）。
+  functionRow: { flexDirection: "row", gap: layout.keyRowGap, marginBottom: layout.keyRowGap - KEY_CELL_PADDING },
+  keyCompact: { backgroundColor: colors.surfaceSecondary, borderRadius: 8, flex: 1, height: layout.keyRowMinHeight, minWidth: 0 },
   keyText: { color: colors.foreground, fontFamily: mono, fontSize: 18, fontWeight: "600" },
-  // `×10ⁿ` のようにラベルが長いキーだけ字を落とす（6列では18pxだと収まらない）。
-  keyTextSmall: { fontSize: 13, fontWeight: "800" },
+  keyTextCompact: { fontSize: 15 },
+  // `×10ⁿ` はラベルが長いので字を落とす。
+  keyTextSmall: { fontSize: 15 },
   keyTextAccent: { color: colors.primary },
+  keyTextSubmit: { color: colors.onPrimary, fontSize: 22, fontWeight: "800" },
   keyPressed: { opacity: 0.72, transform: [{ scale: 0.97 }] },
   keyDisabled: { opacity: 0.35 },
   pressed: { opacity: 0.72 },

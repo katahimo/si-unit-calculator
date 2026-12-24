@@ -1,0 +1,7 @@
+The calculator is now a sheet with one calculation per line. Edit any line and the lines that use it recalculate. Use a line's answer in another one with #1, #2…
+
+Tap a unit, in the expression or in the answer, to pick another one. This works in notebooks too.
+
+Unit errors now appear right under the expression. The keys follow the usual scientific calculator layout, with a large = key.
+
+The old names a1, a2… are replaced by line numbers.

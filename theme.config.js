@@ -21,6 +21,10 @@ const themeColors = {
   error: { light: '#C53A31', dark: '#F17B71' },
   errorSurface: { light: '#FDECEB', dark: '#442624' },
   errorBorder: { light: '#F5CBC7', dark: '#7C423D' },
+  // 式のキャレット専用。青=単位・黄=定数・赤=未対応単位のどれとも重ならない色にする。
+  caret: { light: '#D0208F', dark: '#FF7AC8' },
+  caretSurface: { light: '#FDEBF6', dark: '#45243A' },
+  caretBorder: { light: '#F3C4E0', dark: '#7D3F67' },
   onPrimary: { light: '#FFFFFF', dark: '#FFFFFF' },
   overlay: { light: 'rgba(23, 33, 43, 0.32)', dark: 'rgba(0, 0, 0, 0.58)' },
 };

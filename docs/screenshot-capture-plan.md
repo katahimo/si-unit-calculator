@@ -43,11 +43,9 @@
 - 操作: 入力欄を `5m + 1kg` に書き換える
 - 期待する見え方: 「計算できません」系のエラー表示（次元不一致）。正常な結果ではなくエラー状態そのものを写す
 
-### 3. 電卓画面 — 単位比較表
+### 3. 電卓画面 — 行の参照
 
-- 操作: `100km / 2h` のような速さの式を入力し、結果カード下の「単位を比較」（`compareUnits`）をタップして展開する
-- 期待する見え方: 単位チップ列の下に、比較表の行（複数単位への換算結果一覧）が開いた状態
-- コード上の目印: `app/(tabs)/index.tsx`の`showComparison`トグル、アクセシビリティラベルは`copy.compareUnits`（英語表示は"Compare units"）
+`R = 4.7kΩ`、`12V ÷ R`、`2kg × 9.8m/s²`、`#3 × 3m`、`#4 ÷ 2s` を順に確定する（`03-linked-lines`）。
 
 ### 4. 電卓画面 — 進数（2進・8進・16進）
 
@@ -137,7 +135,7 @@
 | このドキュメントのカット | 書き出されるファイル |
 |---|---|
 | 1 / 2 / 4 | `01-calc-basic` / `02-dimension-error` / `04-number-base` |
-| 3（単位比較表） | `03-speed` と `03-compare-units` の**2枚** |
+| 3 | `03-linked-lines`・`03-speed` |
 | 4a（厳密値） | `10-exact-fraction` / `11-exact-pi` / `12-exact-sqrt` の**3枚** |
 | 5 / 5a | `05-library-grid` / `13-notebook-search` |
 | 6 / 7 / 9 | `06-notebook-list` / `07-notebooks-tab` / `09-pro` |

@@ -103,7 +103,10 @@ export const IDENTIFIER_BODY_CHAR_CLASS = `A-Za-z0-9_${UNICODE_IDENTIFIER_EXTRA_
  */
 export const NUMBER_TOKEN_PATTERN = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/;
 
-export const IDENTIFIER_PATTERN = new RegExp(`^[${IDENTIFIER_START_CHAR_CLASS}][${IDENTIFIER_BODY_CHAR_CLASS}]*`, "u");
+// `#3` は電卓の過去の行の参照（lib/history-auto-constants.ts）。**文字クラスには足さない**——足すと
+// `#3 = 5cm` のような定数の定義まで通り、行の参照と衝突する。
+export const LINE_REFERENCE_PATTERN = /^#[1-9][0-9]*/;
+export const IDENTIFIER_PATTERN = new RegExp(`^(?:${LINE_REFERENCE_PATTERN.source.slice(1)}|[${IDENTIFIER_START_CHAR_CLASS}][${IDENTIFIER_BODY_CHAR_CLASS}]*)`, "u");
 
 const ZERO: Dimension = [0, 0, 0, 0, 0, 0, 0];
 const DIMENSIONS = {

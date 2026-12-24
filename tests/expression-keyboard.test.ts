@@ -1,64 +1,53 @@
 import { describe, expect, it } from "vitest";
 
-import { ALPHABET_ROWS, EXPRESSION_CELLS, EXPRESSION_KEY_COLUMNS, MATH_CONSTANT_KEYS, POWER_KEYS, PREFIX_KEYS, SHIFT_KEY, type ExpressionKey } from "@/lib/expression-keyboard";
+import { ALPHABET_ROWS, EXPRESSION_CELLS, EXPRESSION_FUNCTION_KEYS, EXPRESSION_KEY_COLUMNS, EXTRA_POWER_KEYS, MATH_CONSTANT_KEYS, PREFIX_KEYS, SHIFT_KEY } from "@/lib/expression-keyboard";
 import { evaluateExpression } from "@/lib/units";
 
-const keysOf = (cell: (typeof EXPRESSION_CELLS)[number]): ExpressionKey[] => ("split" in cell ? [...cell.split] : [cell.key]);
-const allKeys = EXPRESSION_CELLS.flatMap(keysOf);
-const labels = allKeys.map((key) => key.label);
+/** 画面に並ぶ段。`span` を数えて5列ごとに区切る。 */
+const rows = (() => {
+  const result: string[][] = [];
+  let used = 0;
+  for (const cell of EXPRESSION_CELLS) {
+    if (used % EXPRESSION_KEY_COLUMNS === 0) result.push([]);
+    result[result.length - 1].push(cell.label);
+    used += cell.span ?? 1;
+  }
+  expect(used % EXPRESSION_KEY_COLUMNS).toBe(0);
+  return result;
+})();
 
 describe("EXPRESSION_CELLS", () => {
-  it("is a full 5-column grid with the calculator layout", () => {
-    expect(EXPRESSION_CELLS.length % EXPRESSION_KEY_COLUMNS).toBe(0);
-    expect(EXPRESSION_KEY_COLUMNS).toBe(5);
-    expect(EXPRESSION_CELLS.slice(0, 5).flatMap(keysOf).map((key) => key.label)).toEqual(["7", "8", "9", "⌫", "AC"]);
-    expect(EXPRESSION_CELLS.slice(15).flatMap(keysOf).map((key) => key.label)).toEqual(["0", ".", "(", ")", "-", "+"]);
-  });
-
-  it("keeps the four operators together as a 2×2 block", () => {
-    // `+` だけが離れて演算子の塊が割れると押しにくい（利用者から指摘された）。
-    // 3段目と4段目の右2列＝ ÷ × / − + が隣り合っていること。
-    const row3 = EXPRESSION_CELLS.slice(10, 15).flatMap(keysOf).map((key) => key.label);
-    const row4 = EXPRESSION_CELLS.slice(15).flatMap(keysOf).map((key) => key.label);
-    expect(row3.slice(-2)).toEqual(["÷", "×"]);
-    expect(row4.slice(-2)).toEqual(["-", "+"]);
-  });
-
-  it("has no equals key（逐次計算なので入力欄の `=` だけで足りる）", () => {
-    expect(labels).not.toContain("=");
-  });
-
-  it("moves the caret from the keypad instead of the tool row", () => {
-    const carets = allKeys.filter((key) => key.action);
-    expect(carets.map((key) => key.action)).toEqual(["caretLeft", "caretRight"]);
-    for (const key of carets) expect(key.insert).toBeUndefined();
-  });
-
-  it("puts the two brackets in one shared cell", () => {
-    const split = EXPRESSION_CELLS.filter((cell) => "split" in cell);
-    expect(split).toHaveLength(1);
-    expect(keysOf(split[0]).map((key) => key.label)).toEqual(["(", ")"]);
+  it("follows the number block of a scientific calculator", () => {
+    expect(rows).toEqual([
+      ["7", "8", "9", "⌫", "AC"],
+      ["4", "5", "6", "×", "÷"],
+      ["1", "2", "3", "+", "-"],
+      ["0", ".", "×10ⁿ", "="],
+    ]);
   });
 });
 
-describe("POWER_KEYS", () => {
+describe("function keys", () => {
   it("inserts text the engine evaluates", () => {
-    // `^`・`×10ⁿ` はキーパッド本体ではなくこのパネル側（本体へ入れると演算子の 2×2 が割れる）。
-    // `!`（階乗）も**英字パネルではなくここ**——押した時点で値が変わる「計算するキー」なので、
-    // 打った文字がそのまま残る英字に混ぜると何が起きるか分からない。
-    expect(POWER_KEYS.map((key) => key.insert)).toEqual(["²", "³", "^", "×10^", "!"]);
-    expect(evaluateExpression("3²").siValue).toBe(9);
-    expect(evaluateExpression("2³").siValue).toBe(8);
-    expect(evaluateExpression("2^4").siValue).toBe(16);
-    expect(evaluateExpression("3×10^2").siValue).toBe(300);
-    expect(evaluateExpression("5!").siValue).toBe(120);
+    const inserted = (label: string) => {
+      const key = [...EXPRESSION_CELLS, ...EXPRESSION_FUNCTION_KEYS, ...EXTRA_POWER_KEYS].find((entry) => entry.label === label);
+      if (!key) throw new Error(`no key ${label}`);
+      return key.insert ?? key.label;
+    };
+    expect(evaluateExpression(`3${inserted("x²")}`).siValue).toBe(9);
+    expect(evaluateExpression(`2${inserted("x³")}`).siValue).toBe(8);
+    expect(evaluateExpression(`4${inserted("x⁻¹")}`).siValue).toBe(0.25);
+    expect(evaluateExpression(`2${inserted("xʸ")}4`).siValue).toBe(16);
+    expect(evaluateExpression(`3${inserted("×10ⁿ")}2`).siValue).toBe(300);
+    expect(evaluateExpression(`5${inserted("x!")}`).siValue).toBe(120);
+    expect(evaluateExpression(`${inserted("√")}9`).siValue).toBe(3);
   });
 });
 
 describe("ALPHABET_ROWS", () => {
   it("keeps `=` for constant definitions but not the factorial key", () => {
     const keys = ALPHABET_ROWS.flat();
-    // `W = 3cm` の `=` はキーパッド本体にも他のパネルにも無いので、ここが唯一の入口。
+    // キーパッドの `=` は確定なので、`R = 4.7kΩ` の `=` を打つ入口はここだけ。
     expect(keys).toContain("=");
     expect(keys).not.toContain("!");
   });

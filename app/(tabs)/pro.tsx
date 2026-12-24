@@ -31,7 +31,7 @@ const EN_COPY = {
   buyWithPrice: (price: string) => `Unlock for ${price}`, unlockPro: "Unlock Pro",
   oneTimeNote: "One-time purchase — no recurring charge.", restorePurchase: "Restore purchase", restoreHint: "Reinstalled the app or switched devices? Restore your purchase here.",
   previewNote: "This is a web preview. Actual purchases are available in the iOS/Android store release.",
-  activeTitle: "Pro features are available", activeText: "Enjoy an ad-free experience, with CSV export and your saved unit sets available from the calculator tab.",
+  activeTitle: "Pro features are available", activeText: "Enjoy an ad-free experience, with CSV export and your saved unit sets available.",
   unitsTitle: "My unit sets", unitsText: "Units you select here appear in the unit input on the calculator tab.",
 };
 const COPY: Record<AppLanguage, typeof EN_COPY> = {
@@ -50,7 +50,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     buyWithPrice: (price: string) => `${price} で買い切り購入`, unlockPro: "Proを購入",
     oneTimeNote: "買い切り・月額課金はありません。", restorePurchase: "購入を復元", restoreHint: "機種変更や再インストール後はこちらから復元できます。",
     previewNote: "現在はWebプレビューです。実購入はiOS／Androidのストア版でご利用いただけます。",
-    activeTitle: "Pro機能を利用できます", activeText: "広告なしで、計算タブからCSVエクスポートと保存済みのマイ単位を利用できます。",
+    activeTitle: "Pro機能を利用できます", activeText: "広告なしで、CSVエクスポートと保存済みのマイ単位を利用できます。",
     unitsTitle: "マイ単位セット", unitsText: "よく使う単位を選択すると、計算タブの単位入力に表示されます。",
   },
   es: {
@@ -67,7 +67,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     buyWithPrice: (price: string) => `Desbloquear por ${price}`, unlockPro: "Desbloquear Pro",
     oneTimeNote: "Compra única, sin cargos recurrentes.", restorePurchase: "Restaurar compra", restoreHint: "¿Reinstalaste la app o cambiaste de dispositivo? Restaura tu compra aquí.",
     previewNote: "Esto es una vista previa web. Las compras reales están disponibles en la versión de la tienda de iOS/Android.",
-    activeTitle: "Las funciones Pro están disponibles", activeText: "Disfruta de una experiencia sin anuncios, con exportación CSV y tus conjuntos de unidades guardados disponibles desde la pestaña de la calculadora.",
+    activeTitle: "Las funciones Pro están disponibles", activeText: "Disfruta de una experiencia sin anuncios, con exportación CSV y tus conjuntos de unidades guardados disponibles.",
     unitsTitle: "Mis conjuntos de unidades", unitsText: "Las unidades que selecciones aquí aparecerán en la entrada de unidades de la pestaña de la calculadora.",
   },
   "pt-BR": {
@@ -84,7 +84,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     buyWithPrice: (price: string) => `Desbloquear por ${price}`, unlockPro: "Desbloquear o Pro",
     oneTimeNote: "Compra única, sem cobrança recorrente.", restorePurchase: "Restaurar compra", restoreHint: "Reinstalou o app ou trocou de aparelho? Restaure sua compra aqui.",
     previewNote: "Esta é uma prévia web. As compras reais estão disponíveis na versão da loja iOS/Android.",
-    activeTitle: "Os recursos Pro estão disponíveis", activeText: "Aproveite uma experiência sem anúncios, com exportação CSV e seus conjuntos de unidades salvos disponíveis na aba da calculadora.",
+    activeTitle: "Os recursos Pro estão disponíveis", activeText: "Aproveite uma experiência sem anúncios, com exportação CSV e seus conjuntos de unidades salvos disponíveis.",
     unitsTitle: "Meus conjuntos de unidades", unitsText: "As unidades selecionadas aqui aparecem na entrada de unidades da aba da calculadora.",
   },
   de: {
@@ -101,7 +101,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     buyWithPrice: (price: string) => `Für ${price} freischalten`, unlockPro: "Pro freischalten",
     oneTimeNote: "Einmalkauf — keine wiederkehrenden Kosten.", restorePurchase: "Kauf wiederherstellen", restoreHint: "App neu installiert oder Gerät gewechselt? Hier kannst du deinen Kauf wiederherstellen.",
     previewNote: "Dies ist eine Web-Vorschau. Echte Käufe sind in der iOS/Android-Store-Version verfügbar.",
-    activeTitle: "Pro-Funktionen sind verfügbar", activeText: "Genieße eine werbefreie Nutzung mit CSV-Export und deinen gespeicherten Einheitensets im Rechner-Tab.",
+    activeTitle: "Pro-Funktionen sind verfügbar", activeText: "Genieße eine werbefreie Nutzung mit CSV-Export und deinen gespeicherten Einheitensets.",
     unitsTitle: "Meine Einheitensets", unitsText: "Hier ausgewählte Einheiten erscheinen bei der Einheiteneingabe im Rechner-Tab.",
   },
   fr: {
@@ -118,7 +118,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     buyWithPrice: (price: string) => `Débloquer pour ${price}`, unlockPro: "Débloquer Pro",
     oneTimeNote: "Achat unique, sans frais récurrents.", restorePurchase: "Restaurer l'achat", restoreHint: "Application réinstallée ou nouvel appareil ? Restaurez votre achat ici.",
     previewNote: "Ceci est un aperçu web. Les achats réels sont disponibles dans la version du store iOS/Android.",
-    activeTitle: "Les fonctionnalités Pro sont disponibles", activeText: "Profitez d'une expérience sans publicité, avec l'export CSV et vos ensembles d'unités enregistrés depuis l'onglet calculatrice.",
+    activeTitle: "Les fonctionnalités Pro sont disponibles", activeText: "Profitez d'une expérience sans publicité, avec l'export CSV et vos ensembles d'unités enregistrés.",
     unitsTitle: "Mes ensembles d'unités", unitsText: "Les unités sélectionnées ici apparaissent dans la saisie d'unités de l'onglet calculatrice.",
   },
 };

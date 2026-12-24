@@ -7,6 +7,7 @@ import {
   getRegionalUnits,
   IDENTIFIER_BODY_CHAR_CLASS,
   IDENTIFIER_START_CHAR_CLASS,
+  LINE_REFERENCE_PATTERN,
   isUnitStart,
   parseUnit,
   UNIT_GROUPS,
@@ -87,6 +88,8 @@ const BUILT_IN_IDENTIFIERS = ["sin", "cos", "tan", "asin", "acos", "atan", "atan
 const WORD_START_PATTERN = new RegExp(`[Ωµμ%°${IDENTIFIER_START_CHAR_CLASS}]`);
 const WORD_BODY_PATTERN = new RegExp(`[Ωµμ%°⁰¹²³⁴⁵⁶⁷⁸⁹⁻^${IDENTIFIER_BODY_CHAR_CLASS}]`);
 const NUMBER_START_PATTERN = /[0-9.]/;
+// 語に続く指数。定数の累乗（`t^2`）を、同じ綴りの単位（トンの2乗）として読まないために切り離す。
+const TRAILING_EXPONENT_PATTERN = /[\^⁰¹²³⁴⁵⁶⁷⁸⁹⁻].*$/;
 // 複合単位の区切りとして扱う記号。評価器の normalize() が * と / へ書き換えるものと同じ集合。
 const UNIT_SEPARATOR_PATTERN = /[*/×·÷]/;
 const DEFINITION_PATTERN = new RegExp(`^\\s*([${IDENTIFIER_START_CHAR_CLASS}][${IDENTIFIER_BODY_CHAR_CLASS}]*)\\s*=`);
@@ -165,6 +168,13 @@ export function analyzeExpression(input: string, identifiers: string[] = []): Ex
       continue;
     }
 
+    const lineReference = LINE_REFERENCE_PATTERN.exec(input.slice(index))?.[0];
+    if (lineReference) {
+      index += lineReference.length;
+      segments.push({ text: lineReference, kind: knownIdentifiers.has(lineReference) ? "identifier" : "unknown-identifier", start, end: index });
+      continue;
+    }
+
     if (WORD_START_PATTERN.test(character)) {
       // 数値の直後（間の空白は無視）は、評価器が識別子より先に単位サフィックスとして貪欲に
       // 読む区間なので、こちらも同じ規則で丸ごと1区間にする。ここで識別子集合を先に見て語を
@@ -196,6 +206,11 @@ export function analyzeExpression(input: string, identifiers: string[] = []): Ex
         index = start + 1;
         word = "π";
       }
+      const base = word.replace(TRAILING_EXPONENT_PATTERN, "");
+      if (knownIdentifiers.has(base)) {
+        index = start + base.length;
+        word = base;
+      }
       // 「m/s」「N·m」のように、区切り記号を含む単位のまとまりも一区間として扱う。
       // 区切りの綴りは評価器の normalize() が受け付けるもの（* / × · ÷）に揃える。
       // 区切りの先が既知の識別子（定数名・手順の結果記号）のときは、単位側へ巻き込まない。
@@ -204,7 +219,7 @@ export function analyzeExpression(input: string, identifiers: string[] = []): Ex
           let lookahead = index + 1;
           while (lookahead < input.length && WORD_BODY_PATTERN.test(input[lookahead])) lookahead += 1;
           if (lookahead === index + 1) break;
-          if (knownIdentifiers.has(input.slice(index + 1, lookahead))) break;
+          if (knownIdentifiers.has(input.slice(index + 1, lookahead).replace(TRAILING_EXPONENT_PATTERN, ""))) break;
           if (!isUnitText(input.slice(start, lookahead))) break;
           index = lookahead;
         }
@@ -772,7 +787,7 @@ export function getUnitInputHint(
 
   const target = segmentAtCaret(analysis.segments, caret);
 
-  // 未定義の定数・関数参照（例: 履歴がまだ無い状態の a1）は「間違った単位」ではないため、
+  // 未定義の定数・関数参照（例: 履歴がまだ無い状態の #1）は「間違った単位」ではないため、
   // 単位の修正候補には含めない。キャレットが解釈できない単位の上にあればそれを優先し、
   // なければ式全体で最後に見つかった間違いを案内する（計算がまだできない状態を隠さないため）。
   const unresolvedUnits = analysis.unresolved.filter((segment) => segment.kind === "unknown-unit");

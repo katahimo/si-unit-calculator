@@ -1,4 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { recalculateSheet, type DescribeLine, type SheetChange } from "@/lib/sheet-recalculation";
+import { withLineNumbers } from "@/lib/history-auto-constants";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { ImportedConstant } from "@/lib/constants-backup";
@@ -47,7 +49,6 @@ export const UNCATEGORIZED_CATEGORY_ID = "uncategorized";
 // 既存のUI文言と同じRecord<AppLanguage, T>のCOPYパターンをそのまま使う。
 // 英語のキー集合を正にして、言語を足したときにキー漏れがその言語のブロックで型エラーになるようにする。
 const EN_STORE_MESSAGES = {
-  reservedAutoConstantSymbol: "a1, a2, and so on are reserved for automatic history constants.",
   unitSymbolConstant: (symbol: string) => `"${symbol}" is already a unit symbol. Pick a different name, such as ${symbol}1.`,
   constantsImportFailed: (symbols: string) => `Could not load constants: ${symbols}. Check what they reference and their expressions.`,
   categoryNameRequired: "Enter a category name.",
@@ -55,31 +56,26 @@ const EN_STORE_MESSAGES = {
 const STORE_MESSAGES: Record<AppLanguage, typeof EN_STORE_MESSAGES> = {
   en: EN_STORE_MESSAGES,
   ja: {
-    reservedAutoConstantSymbol: "a1、a2…は計算履歴の自動定数として予約されています。",
     unitSymbolConstant: (symbol: string) => `「${symbol}」は単位の記号です。${symbol}1 のように別の名前にしてください。`,
     constantsImportFailed: (symbols: string) => `定数を読み込めませんでした：${symbols}。参照先と式を確認してください。`,
     categoryNameRequired: "カテゴリ名を入力してください。",
   },
   es: {
-    reservedAutoConstantSymbol: "a1, a2, etc. están reservados para las constantes automáticas del historial.",
     unitSymbolConstant: (symbol: string) => `«${symbol}» ya es un símbolo de unidad. Elige otro nombre, por ejemplo ${symbol}1.`,
     constantsImportFailed: (symbols: string) => `No se pudieron cargar estas constantes: ${symbols}. Revisa a qué hacen referencia y sus expresiones.`,
     categoryNameRequired: "Introduce un nombre de categoría.",
   },
   "pt-BR": {
-    reservedAutoConstantSymbol: "a1, a2 etc. são reservados para as constantes automáticas do histórico.",
     unitSymbolConstant: (symbol: string) => `"${symbol}" já é um símbolo de unidade. Escolha outro nome, por exemplo ${symbol}1.`,
     constantsImportFailed: (symbols: string) => `Não foi possível carregar estas constantes: ${symbols}. Verifique a que elas se referem e suas expressões.`,
     categoryNameRequired: "Informe um nome de categoria.",
   },
   de: {
-    reservedAutoConstantSymbol: "a1, a2 usw. sind für die automatischen Verlaufskonstanten reserviert.",
     unitSymbolConstant: (symbol: string) => `„${symbol}“ ist bereits ein Einheitenzeichen. Wähle einen anderen Namen, zum Beispiel ${symbol}1.`,
     constantsImportFailed: (symbols: string) => `Diese Konstanten konnten nicht geladen werden: ${symbols}. Prüfe, worauf sie sich beziehen, und ihre Ausdrücke.`,
     categoryNameRequired: "Gib einen Kategorienamen ein.",
   },
   fr: {
-    reservedAutoConstantSymbol: "a1, a2, etc. sont réservés aux constantes automatiques de l'historique.",
     unitSymbolConstant: (symbol: string) => `« ${symbol} » est déjà un symbole d’unité. Choisissez un autre nom, par exemple ${symbol}1.`,
     constantsImportFailed: (symbols: string) => `Impossible de charger ces constantes : ${symbols}. Vérifiez leurs références et leurs expressions.`,
     categoryNameRequired: "Saisissez un nom de catégorie.",
@@ -93,7 +89,15 @@ export type SavedCalculation = {
   quantity: Quantity;
   targetUnit: string;
   createdAt: string;
+  /** 計算ボックスの行番号（`#3`）。保存・読み込みのときに withLineNumbers が必ず付ける。 */
+  lineNumber?: number;
+  /** 表示単位を利用者が選んだか。false なら自動で決めたもので、再計算のときも選び直す。 */
+  unitChosen?: boolean;
+  /** 参照先が消えた・式が正しくないなどで計算できない行。quantity は使わない。 */
+  failed?: boolean;
 };
+
+export type SheetSnapshot = { history: SavedCalculation[]; constants: SavedConstant[] };
 
 export type CalculationNoteStep = {
   id: string;
@@ -222,7 +226,9 @@ type CalculatorStore = {
   clearConstants: () => Promise<void>;
   restoreClearedConstants: () => Promise<boolean>;
   addHistoryEntry: (entry: SavedCalculation) => Promise<void>;
-  clearHistory: () => Promise<void>;
+  /** 行を書き換え・削除し、参照している後ろの行と定数を計算し直す。返すのは変更前の内容（元に戻す用）。 */
+  changeHistory: (change: SheetChange, describe: DescribeLine) => Promise<SheetSnapshot>;
+  restoreSheet: (snapshot: SheetSnapshot) => Promise<void>;
   toggleFavoriteUnit: (unit: string) => Promise<void>;
   saveCustomUnit: (unit: CustomUnit) => Promise<void>;
   deleteCustomUnit: (symbol: string) => Promise<void>;
@@ -983,14 +989,21 @@ export function CalculatorProvider({ children }: { children: ReactNode }) {
   const [clearedConstants, setClearedConstants] = useState<SavedConstant[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  // 行を移るときは「前の行の確定」と次の操作が同じ描画の中で続く。state のクロージャから読むと
+  // 先の書き込みを後の書き込みが消すので、ref を同期的に更新して読む。
+  const constantsRef = useRef<SavedConstant[]>([]);
+  const historyRef = useRef<SavedCalculation[]>([]);
   const persistConstants = useCallback(async (next: SavedConstant[]) => {
+    constantsRef.current = next;
     setConstants(next);
     await AsyncStorage.setItem(CONSTANTS_STORAGE_KEY, JSON.stringify(next));
   }, []);
 
   const persistHistory = useCallback(async (next: SavedCalculation[]) => {
-    setHistory(next);
-    await AsyncStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+    const numbered = withLineNumbers(next);
+    historyRef.current = numbered;
+    setHistory(numbered);
+    await AsyncStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(numbered));
   }, []);
 
   const persistFavoriteUnits = useCallback(async (next: string[]) => {
@@ -1251,8 +1264,11 @@ export function CalculatorProvider({ children }: { children: ReactNode }) {
         const loadedActiveNotebookId = typeof activeNotebookIdRaw === "string" && nextNotebooks.some((notebook) => notebook.id === activeNotebookIdRaw) ? activeNotebookIdRaw : null;
 
         if (!active) return;
-        setConstants(parseStoredArray(constantsRaw).filter(isSavedConstant));
-        setHistory(parseStoredArray(historyRaw).filter(isSavedCalculation));
+        // ref も必ず埋める。空のままだと、行を編集した時点で changeHistory が空の一覧を書き戻して定数が全部消える。
+        constantsRef.current = parseStoredArray(constantsRaw).filter(isSavedConstant);
+        setConstants(constantsRef.current);
+        historyRef.current = withLineNumbers(parseStoredArray(historyRaw).filter(isSavedCalculation));
+        setHistory(historyRef.current);
         setFavoriteUnits(parseStoredArray(favoriteUnitsRaw).filter((unit): unit is string => typeof unit === "string"));
         {
           // エンジンのレジストリ（lib/units.tsのsetCustomUnits）はモジュール状態でAsyncStorageに
@@ -1353,7 +1369,6 @@ export function CalculatorProvider({ children }: { children: ReactNode }) {
       const symbol = symbolInput.trim();
       const expression = expressionInput.trim();
       const previousSymbol = previousSymbolInput?.trim();
-      if (/^a[1-9]\d*$/i.test(symbol)) throw new Error(STORE_MESSAGES[language].reservedAutoConstantSymbol);
       // 単位記号をグローバル定数の名前にさせない。識別子の解決は単位より先なので、`W = 3cm` を
       // 許すと裸の `W` は 3cm・数値の直後の `W`（`5W`）はワットになり、**エラーにならないまま
       // 同じ文字が2つの意味を持つ**（実機で指摘された）。接頭辞で分解できる記号（`ms`・`km`）も
@@ -1430,13 +1445,18 @@ export function CalculatorProvider({ children }: { children: ReactNode }) {
   }, [clearedConstants, persistConstants]);
 
   const addHistoryEntry = useCallback(async (entry: SavedCalculation) => {
-    const next = [entry, ...history.filter((item) => item.expression !== entry.expression)].slice(0, 500);
-    await persistHistory(next);
-  }, [history, persistHistory]);
-
-  const clearHistory = useCallback(async () => {
-    await persistHistory([]);
+    await persistHistory([entry, ...historyRef.current].slice(0, 500));
   }, [persistHistory]);
+
+  const restoreSheet = useCallback(async (snapshot: SheetSnapshot) => {
+    await Promise.all([persistHistory(snapshot.history), persistConstants(snapshot.constants)]);
+  }, [persistConstants, persistHistory]);
+
+  const changeHistory = useCallback(async (change: SheetChange, describe: DescribeLine) => {
+    const before: SheetSnapshot = { history: historyRef.current, constants: constantsRef.current };
+    await restoreSheet(recalculateSheet({ ...before, change, describe }));
+    return before;
+  }, [restoreSheet]);
 
   const toggleFavoriteUnit = useCallback(async (unit: string) => {
     const next = favoriteUnits.includes(unit) ? favoriteUnits.filter((item) => item !== unit) : [...favoriteUnits, unit];
@@ -1640,7 +1660,7 @@ export function CalculatorProvider({ children }: { children: ReactNode }) {
       constants, history, favoriteUnits, customUnits, notebooks, notebookCategories, notebookHistory, activeNotebookId,
       hasRestorableConstants: clearedConstants.length > 0, isLoading,
       upsertConstant, removeConstant, importConstants, clearConstants, restoreClearedConstants,
-      addHistoryEntry, clearHistory, toggleFavoriteUnit, saveCustomUnit, deleteCustomUnit,
+      addHistoryEntry, changeHistory, restoreSheet, toggleFavoriteUnit, saveCustomUnit, deleteCustomUnit,
       upsertNotebook, importNotebooks, removeNotebook, resetPresetNotebooks, toggleNotebookPinned, upsertNotebookCategory, removeNotebookCategory,
       recordNotebookUse, removeNotebookHistoryEntry: removeNotebookHistoryEntryById, clearNotebookHistory, setActiveNotebookId,
     }),
@@ -1648,7 +1668,7 @@ export function CalculatorProvider({ children }: { children: ReactNode }) {
       constants, history, favoriteUnits, customUnits, notebooks, notebookCategories, notebookHistory, activeNotebookId,
       clearedConstants.length, isLoading,
       upsertConstant, removeConstant, importConstants, clearConstants, restoreClearedConstants,
-      addHistoryEntry, clearHistory, toggleFavoriteUnit, saveCustomUnit, deleteCustomUnit,
+      addHistoryEntry, changeHistory, restoreSheet, toggleFavoriteUnit, saveCustomUnit, deleteCustomUnit,
       upsertNotebook, importNotebooks, removeNotebook, resetPresetNotebooks, toggleNotebookPinned, upsertNotebookCategory, removeNotebookCategory,
       recordNotebookUse, removeNotebookHistoryEntryById, clearNotebookHistory, setActiveNotebookId,
     ],

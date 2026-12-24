@@ -80,7 +80,7 @@ export type ParsedConstantsBackup = {
 function isImportedConstant(value: unknown): value is ImportedConstant {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Partial<ImportedConstant>;
-  return typeof candidate.symbol === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(candidate.symbol) && !/^a[1-9]\d*$/i.test(candidate.symbol) && typeof candidate.expression === "string" && candidate.expression.trim().length > 0 && typeof candidate.createdAt === "string";
+  return typeof candidate.symbol === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(candidate.symbol) && typeof candidate.expression === "string" && candidate.expression.trim().length > 0 && typeof candidate.createdAt === "string";
 }
 
 export function createConstantsBackup(constants: SavedConstant[], customUnits: CustomUnit[] = [], exportedAt = new Date().toISOString()): ConstantsBackup {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { CaretTextInput } from "@/components/ui/caret-text-input";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -230,6 +231,10 @@ export function ConstantEditorSheet({ visible, language, locale, unitSystem, res
       unitRail.reset();
       return;
     }
+    if (key === "=") {
+      void handleSave();
+      return;
+    }
     // 演算子・括弧・関数のキーはカテゴリの選択を「候補」へ戻す（電卓と同じ。項が変われば
     // さっきまでのカテゴリは当てにならない）。
     if (shouldResetPaletteForKey(key)) unitRail.reset();
@@ -266,7 +271,7 @@ export function ConstantEditorSheet({ visible, language, locale, unitSystem, res
       await onSave(draft.symbol, draft.expression);
       onClose();
     } catch (cause) {
-      // エンジンのエラー（UnitError）は現在の言語で出す。ストアのエラー（a1 の予約・単位記号との
+      // エンジンのエラー（UnitError）は現在の言語で出す。ストアのエラー（単位記号との
       // 衝突）は素の Error なので message をそのまま出す。
       setSaveError(cause instanceof Error ? (unitErrorMessage(cause, language) ?? cause.message) : copy.save);
     } finally {
@@ -300,7 +305,7 @@ export function ConstantEditorSheet({ visible, language, locale, unitSystem, res
 
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={styles.body}>
             <Text style={styles.fieldLabel}>{copy.symbolLabel}</Text>
-            <TextInput
+            <CaretTextInput
               value={symbol}
               onChangeText={(next) => { setSymbol(next); setSaveError(""); }}
               onFocus={() => setOsKeyboardField("symbol")}
@@ -311,7 +316,7 @@ export function ConstantEditorSheet({ visible, language, locale, unitSystem, res
               style={styles.input}
             />
             <Text style={styles.fieldLabel}>{copy.expressionLabel}</Text>
-            <TextInput
+            <CaretTextInput
               ref={expressionRef}
               value={expression}
               onChangeText={(next) => { setExpression(next); setSaveError(""); setPrefixEntry(null); }}

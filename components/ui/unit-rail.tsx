@@ -1,3 +1,5 @@
+// 画面の中で最も多く作り直される部品なので、className を使わないこのファイルでは NativeWind の包みを外す。
+/** @jsxImportSource react */
 import { memo, useMemo, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
@@ -52,6 +54,8 @@ type Props = {
   state: UnitRailState;
   /** チップを押したとき。書き換える範囲は state.target（呼び出し側はそれを見て式を差し替える）。 */
   onApply: (symbol: string) => void;
+  /** 点灯させる単位（押した単位の今の記号）。 */
+  activeSymbol?: string;
   /** 綴りで探す入口。渡さなければ検索チップを出さない（シートを持たない画面向け）。 */
   onOpenSearch?: () => void;
   /** レールの右端に置く追加のボタン（電卓の進数入力の入口）。 */
@@ -78,14 +82,11 @@ type Props = {
  * 候補の出し方は hooks/use-unit-rail.ts、判断は lib/unit-input.ts の純関数に寄せてあるので、
  * 片方の画面にだけ入る改良が生まれない。
  */
-export const UnitRail = memo(function UnitRail({ categoriesPlacement = "above", language, onApply, onOpenSearch, state, style, trailing }: Props) {
+export const UnitRail = memo(function UnitRail({ activeSymbol, categoriesPlacement = "above", language, onApply, onOpenSearch, state, style, trailing }: Props) {
   const colors = useColors();
   const { unitGroupLabel } = useGlobalSettings();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const copy = COPY[language];
-
-  const suggestionLabel = (suggestion: UnitSuggestion) =>
-    (suggestion.unit.name ? localizedText(suggestion.unit.name, language) : undefined) ?? unitGroupLabel(suggestion.group.id);
 
   const categoryLabel = state.group ? unitGroupLabel(state.group.id) : copy.paletteAuto;
   const hintLabel = state.target.kind === "fix" ? copy.hintFix
@@ -150,25 +151,7 @@ export const UnitRail = memo(function UnitRail({ categoriesPlacement = "above", 
         {state.candidates.length ? (
           // key は候補の記号列（use-unit-rail.ts の scrollKey の注記を参照）。候補が入れ替わった
           // ときだけ ScrollView を作り直して、範囲外に残った横スクロール位置を捨てる。
-          <ScrollView
-            contentContainerStyle={styles.hintRail}
-            horizontal
-            key={state.scrollKey}
-            keyboardShouldPersistTaps="handled"
-            showsHorizontalScrollIndicator={false}
-          >
-            {state.candidates.map((suggestion) => (
-              <Pressable
-                accessibilityLabel={`${suggestion.unit.symbol} ${suggestionLabel(suggestion)}`}
-                key={`${suggestion.group.id}-${suggestion.unit.symbol}`}
-                onPress={() => onApply(suggestion.unit.symbol)}
-                style={({ pressed }) => [styles.unitChip, pressed && styles.pressed]}
-              >
-                <Text style={styles.unitChipSymbol}>{suggestion.unit.symbol}</Text>
-                <Text numberOfLines={1} style={styles.unitChipName}>{suggestionLabel(suggestion)}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+          <RailChips activeSymbol={activeSymbol} candidates={state.candidates} key={state.scrollKey} language={language} onApply={onApply} styles={styles} />
         ) : (
           <Text style={styles.hintEmpty}>{copy.noCandidates}</Text>
         )}
@@ -177,7 +160,46 @@ export const UnitRail = memo(function UnitRail({ categoriesPlacement = "above", 
       {categoriesPlacement === "below" ? categoryRow : null}
     </View>
   );
-});
+}, isSameRail);
+
+/** 状態はキャレットが動くたびに作り直されるので、画面に出るものだけを比べる（候補は `scrollKey` が同じなら同じ並び）。 */
+function isSameRail({ state: previous, ...previousProps }: Props, { state: next, ...nextProps }: Props) {
+  return (Object.keys({ ...previousProps, ...nextProps }) as (keyof typeof nextProps)[]).every((key) => Object.is(previousProps[key], nextProps[key]))
+    && previous.scrollKey === next.scrollKey
+    && previous.target.kind === next.target.kind
+    && previous.group === next.group
+    && previous.groups === next.groups
+    && previous.isExpanded === next.isExpanded;
+}
+
+type RailChipsProps = Pick<Props, "activeSymbol" | "language" | "onApply"> & {
+  candidates: UnitSuggestion[];
+  styles: ReturnType<typeof createStyles>;
+};
+
+/** 候補の並び。`key`（候補の記号列）が変われば作り直されるので、`candidates` の参照の違いでは描き直さない。 */
+const RailChips = memo(function RailChips({ activeSymbol, candidates, language, onApply, styles }: RailChipsProps) {
+  const { unitGroupLabel } = useGlobalSettings();
+  return (
+    <ScrollView contentContainerStyle={styles.hintRail} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>
+      {candidates.map(({ group, unit }) => {
+        const isActive = unit.symbol === activeSymbol;
+        const label = (unit.name ? localizedText(unit.name, language) : undefined) ?? unitGroupLabel(group.id);
+        return (
+          <Pressable
+            accessibilityLabel={`${unit.symbol} ${label}`}
+            key={`${group.id}-${unit.symbol}`}
+            onPress={() => onApply(unit.symbol)}
+            style={({ pressed }) => [styles.unitChip, isActive && styles.unitChipActive, pressed && styles.pressed]}
+          >
+            <Text style={[styles.unitChipSymbol, isActive && styles.unitChipTextActive]}>{unit.symbol}</Text>
+            <Text numberOfLines={1} style={[styles.unitChipName, isActive && styles.unitChipTextActive]}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}, (previous, next) => previous.activeSymbol === next.activeSymbol && previous.language === next.language && previous.onApply === next.onApply && previous.styles === next.styles);
 
 // 単位チップの見た目は app/(tabs)/index.tsx の単位ピッカーのシート（renderUnitChip）と同じ値。
 // あちらは点灯（表示単位）の状態を持つのでこの部品には寄せていない。片方だけ変えないこと。
@@ -200,6 +222,8 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   paletteToggleHint: { color: colors.muted, fontSize: 9, fontWeight: "700" },
   paletteToggleHintAlert: { color: colors.error },
   unitChip: { alignItems: "center", backgroundColor: colors.primarySurface, borderColor: colors.primaryBorder, borderRadius: 10, borderWidth: 1, minWidth: 46, paddingHorizontal: 9, paddingVertical: 4 },
+  unitChipActive: { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill },
+  unitChipTextActive: { color: colors.onPrimary },
   unitChipSymbol: { color: colors.primary, fontFamily: mono, fontSize: 13, fontWeight: "800" },
   unitChipName: { color: colors.muted, fontSize: 9, maxWidth: 92 },
   pressed: { opacity: 0.72, transform: [{ scale: 0.97 }] },

@@ -21,7 +21,6 @@ import { buildCaretPreview } from "@/lib/expression-caret";
 import { findExactValue } from "@/lib/exact-value";
 import { resolveDisplayUnit } from "@/lib/display-unit";
 import { inferSignificantDigits, toScientificNotation } from "@/lib/significant-figures";
-import { buildUnitComparisonRows } from "@/lib/unit-comparison";
 import { getPresetUnitExamples, resolveUnitContext, suggestCompanionUnits, unitExamplesFromHistory } from "@/lib/unit-context-suggestions";
 import { analyzeExpression, getUnitInputHint } from "@/lib/unit-input";
 
@@ -76,13 +75,11 @@ function walk(expression: string, historyExamples: ReturnType<typeof unitExample
       const quantity = diagnosis.quantity;
       if (!quantity) continue;
       withResult += 1;
-      const display = timed(totals, "resolveDisplayUnit（値があるときだけ）", () =>
+      timed(totals, "resolveDisplayUnit（値があるときだけ）", () =>
         resolveDisplayUnit({ quantity, requestedUnit: "", expressionUnits: [], system: "metric", isAdvancedMode: false }));
       timed(totals, "findExactValue（値があるときだけ）", () => findExactValue(quantity.siValue));
       timed(totals, "toScientificNotation（値があるときだけ）", () =>
         toScientificNotation(quantity.siValue, { significantDigits: 3, locale: "ja-JP" }));
-      timed(totals, "buildUnitComparisonRows（値があるときだけ）", () =>
-        buildUnitComparisonRows(quantity, { unitSystem: "metric", hints: ["", prefix, display.unit], activeUnit: "", locale: "ja-JP" }));
     }
   }
 

@@ -9,40 +9,40 @@ export type ExpressionKey = {
   label: string;
   /** ラベルと実際に入る文字が違うキー。 */
   insert?: string;
-  /** 式を動かすだけで文字を入れないキー。 */
-  action?: "caretLeft" | "caretRight";
 };
 
-/** 1セルに2つ並べるキー（括弧だけ）。他のセルは1キーで1セル。 */
-export type ExpressionCell = { key: ExpressionKey } | { split: readonly [ExpressionKey, ExpressionKey] };
+/** キーパッドの1セル。`span` は横に使う列数（`=` だけが2列ぶん）。 */
+export type ExpressionCell = ExpressionKey & { span?: 2 };
 
 /**
- * キーパッド本体は5列4段。
+ * キーパッド本体は5列4段。関数電卓（Casio fx 系）の数字まわりと同じ並び。
  *
  * ```
- * 7 8 9  ⌫ AC
- * 4 5 6  ◀ ▶     キャレット移動はここ（ツール行はパネルの入口だけに絞る）
- * 1 2 3  ÷ ×     **演算子は ÷ × − + の順で2×2のひとかたまり**
- * 0 . ()  − +     括弧は1セルを半分ずつ分け合う
+ * 7 8 9   ⌫ AC
+ * 4 5 6   × ÷
+ * 1 2 3   + −
+ * 0 . ×10ⁿ  =      `=` は最も押すキーなので2列ぶん使う
  * ```
  *
- * 【なぜこの並びか】
- * - **演算子を分断しない。** 一度 `0 . ^ + ×10ⁿ =` の6列にしたところ、`+` だけが `^` と `×10ⁿ` の
- *   間に挟まって演算子の塊が割れた（利用者から「いまいち」と指摘された）。÷ × − + は
- *   右下の2×2に固めておく。
- * - **`=` はキーパッドに置かない。** この電卓は打つそばから答えが出る（`=` は履歴に残す確定操作）
- *   ので、入力欄の右にある `=` だけで足りる。1枠浮いたぶんを括弧と演算子の配置に回せる。
- * - **`^`・`×10ⁿ` は `xⁿ` パネルへ。** キーパッド本体に入れると上の2つが両立しない。
- *
- * 列数と対応するのは EXPRESSION_KEY_COLUMNS だけ。並びを変えるならここだけを直す。
+ * 演算子の × ÷ / + − は右の2×2に固める（1つでも離すと押しにくいと指摘された）。
+ * 括弧・べき乗は数字の上の低い行（EXPRESSION_FUNCTION_KEYS）に置く。カーソルキーは式に文字を入れない
+ * キーなので、数字から離してキーボードの最上段（入力欄の側）にまとめる。
  */
 export const EXPRESSION_CELLS: readonly ExpressionCell[] = [
-  { key: { label: "7" } }, { key: { label: "8" } }, { key: { label: "9" } }, { key: { label: "⌫" } }, { key: { label: "AC" } },
-  { key: { label: "4" } }, { key: { label: "5" } }, { key: { label: "6" } }, { key: { label: "◀", action: "caretLeft" } }, { key: { label: "▶", action: "caretRight" } },
-  { key: { label: "1" } }, { key: { label: "2" } }, { key: { label: "3" } }, { key: { label: "÷" } }, { key: { label: "×" } },
-  { key: { label: "0" } }, { key: { label: "." } }, { split: [{ label: "(" }, { label: ")" }] }, { key: { label: "-" } }, { key: { label: "+" } },
+  { label: "7" }, { label: "8" }, { label: "9" }, { label: "⌫" }, { label: "AC" },
+  { label: "4" }, { label: "5" }, { label: "6" }, { label: "×" }, { label: "÷" },
+  { label: "1" }, { label: "2" }, { label: "3" }, { label: "+" }, { label: "-" },
+  { label: "0" }, { label: "." }, { label: "×10ⁿ", insert: "×10^" }, { label: "=", span: 2 },
 ];
 export const EXPRESSION_KEY_COLUMNS = 5;
+
+/**
+ * 数字キーの上の1行。関数電卓で数字のすぐ上に並ぶもののうち、式を組むのに毎回要るものだけを置く
+ * （sin・log などは `f(x)` パネル）。高さは数字キーより低い。
+ */
+export const EXPRESSION_FUNCTION_KEYS: readonly ExpressionKey[] = [
+  { label: "√" }, { label: "x²", insert: "²" }, { label: "xʸ", insert: "^" }, { label: "x!", insert: "!" }, { label: "(" }, { label: ")" },
+];
 
 /** 見た目を数字と分ける演算子キー。 */
 export const OPERATOR_KEYS: ReadonlySet<string> = new Set(["×", "÷", "+", "-"]);
@@ -67,10 +67,10 @@ export const PREFIX_KEYS = ["p", "n", "µ", "m", "c", "k", "M", "G"] as const;
  * `_` は定数名に使える（`lib/units.ts` の識別子文字集合に含まれる）。大文字は `⇧` で切り替える
  * （`SHIFT_KEY`。1文字ぶんではなく**固定**——`MPa`・`kWh` のように大文字が続く単位記号が多い）。
  *
- * **英字以外に `=` も置く。** 定数の定義（`W = 3cm`）に要るが、キーパッド本体にも他のパネルにも
- * 無いため（`⇧` を押しても大文字にならない——記号なので `_` と同じ扱い）。
+ * **英字以外に `=` も置く。** 定数の定義（`R = 4.7kΩ`）に要る。キーパッド本体の `=` は確定で、
+ * 文字としての `=` は入らない。
  * **階乗の `!` はここに置かない**——押した時点で値が変わる「計算するキー」なので、打った文字が
- * そのまま残る英字に混ぜると何が起きるか分からない。`xⁿ` パネル（POWER_KEYS）の側。
+ * そのまま残る英字に混ぜると何が起きるか分からない。数字の上の行（EXPRESSION_FUNCTION_KEYS）の側。
  */
 export const ALPHABET_ROWS: readonly (readonly string[])[] = [
   ["a", "b", "c", "d", "e", "f", "g", "h"],
@@ -81,17 +81,10 @@ export const ALPHABET_ROWS: readonly (readonly string[])[] = [
 export const SHIFT_KEY = "⇧";
 
 /**
- * `xⁿ` パネル。ラベルは電卓の慣例（上付き数字だけでは何のキーか分からない）。
- * キーパッド本体には入れない——入れると演算子の 2×2 の塊が割れる（EXPRESSION_CELLS の注記）。
+ * `f(x)` パネルの末尾に足すべき乗のキー。よく使う `x²`・`xʸ`・`x!` は EXPRESSION_FUNCTION_KEYS にある。
  */
-export const POWER_KEYS: readonly { label: string; insert: string }[] = [
-  { label: "x²", insert: "²" },
-  { label: "x³", insert: "³" },
-  { label: "xʸ", insert: "^" },
-  { label: "×10ⁿ", insert: "×10^" },
-  // 階乗。**`ABC` ではなくここ**——`!` は打った文字がそのまま残る英字と違い、押した時点で
-  // 値が変わる「計算するキー」なので、英字に混ぜると何が起きるか分からない（実機で指摘された）。
-  { label: "x!", insert: "!" },
+export const EXTRA_POWER_KEYS: readonly ExpressionKey[] = [
+  { label: "x³", insert: "³" }, { label: "x⁻¹", insert: "⁻¹" },
 ];
 
 /**
@@ -113,4 +106,4 @@ export const FUNCTION_KEY_COLUMNS = 5;
 export const SYMBOL_KEY_COLUMNS = 10;
 
 /** ツール行で選べるパネル。null はパネルを畳んだ状態。 */
-export type KeyboardTool = "powers" | "constants" | "functions" | "symbols" | "alphabet" | "units";
+export type KeyboardTool = "constants" | "functions" | "symbols" | "alphabet" | "units";

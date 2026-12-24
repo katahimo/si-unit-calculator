@@ -1,0 +1,7 @@
+A calculadora agora é uma folha com uma conta por linha. Mude uma linha e as que usam o resultado dela são recalculadas. Com #1, #2… você usa o resultado de uma linha em outra.
+
+Toque em uma unidade, na expressão ou no resultado, para escolher outra. Vale também nos cadernos.
+
+Erros de unidade aparecem logo abaixo da expressão. As teclas seguem a ordem de uma calculadora científica, com uma tecla = grande.
+
+Os números de linha substituem a1, a2…
