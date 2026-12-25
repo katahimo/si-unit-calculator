@@ -1,0 +1,5 @@
+Ahora puedes elegir en los ajustes el tamaño del texto de las expresiones: pequeño, estándar o grande. Se aplica a la calculadora y a los cuadernos. El tamaño por defecto es un paso mayor que antes.
+
+Mantén pulsado AC para eliminar todos los cálculos. La app pide confirmación y puedes deshacerlo justo después. Las constantes guardadas se conservan.
+
+El panel de constantes muestra los valores de π y e.

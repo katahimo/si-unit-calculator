@@ -4,7 +4,7 @@
 各PRは `## [Unreleased]` に1行足す。リリース時にその塊を `## [x.y.z] - YYYY-MM-DD` に改名し、同じコミットに `vx.y.z` の注釈付きタグを打つ。
 Play の「このバージョンの新機能」はここから写す。
 
-## [Unreleased]
+## [1.11.0] - 2026-12-25
 
 ### 追加
 - 式の文字サイズを、設定タブで「小」「標準」「大」から選べるようにした。電卓の式と答え、計算ノートの式（編集シートを含む）に効く。これまでの大きさは「小」で、既定の「標準」はそれより一段大きい
@@ -169,7 +169,8 @@ Play の「このバージョンの新機能」はここから写す。
 
 Google Play クローズドテストに提出した最初のビルド（Shipaton 2026）。
 
-[Unreleased]: https://github.com/katahimo/si-unit-calculator/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/katahimo/si-unit-calculator/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/katahimo/si-unit-calculator/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/katahimo/si-unit-calculator/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/katahimo/si-unit-calculator/compare/v1.8.2...v1.9.0
 [1.8.2]: https://github.com/katahimo/si-unit-calculator/compare/v1.8.1...v1.8.2

@@ -1,0 +1,5 @@
+Agora você escolhe o tamanho do texto das expressões nas configurações: pequeno, padrão ou grande. Vale na calculadora e nos cadernos. O tamanho padrão é um nível maior que o anterior.
+
+Segure AC para excluir todos os cálculos. O app pede confirmação e você pode desfazer logo em seguida. As constantes salvas são mantidas.
+
+O painel de constantes agora mostra os valores de π e e.

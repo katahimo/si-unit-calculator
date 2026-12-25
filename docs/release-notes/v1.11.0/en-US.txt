@@ -1,0 +1,5 @@
+You can now choose the text size of expressions in Settings: Small, Standard or Large. It applies to the calculator and to notebooks. The default, Standard, is one step larger than before; pick Small for the previous size.
+
+Hold AC to delete all calculations at once. The app asks first, and you can undo it right away. Saved constants are kept.
+
+The constants panel now shows the values of π and e, and the button that closes the notebook keyboard has a clearer icon.

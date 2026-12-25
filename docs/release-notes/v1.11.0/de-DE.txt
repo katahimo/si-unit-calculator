@@ -1,0 +1,5 @@
+Die Schriftgröße der Ausdrücke ist jetzt in den Einstellungen wählbar: Klein, Standard oder Groß. Sie gilt im Rechner und in Rechenheften. Die Voreinstellung ist eine Stufe größer als bisher.
+
+Halte AC gedrückt, um alle Berechnungen zu löschen. Die App fragt vorher nach, und du kannst es direkt danach rückgängig machen. Gespeicherte Konstanten bleiben erhalten.
+
+Bei den Konstanten stehen nun die Werte von π und e.

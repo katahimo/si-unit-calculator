@@ -1,0 +1,5 @@
+La taille du texte des expressions se règle maintenant dans les réglages : petite, standard ou grande. Elle s'applique à la calculatrice et aux carnets. La taille par défaut est un cran plus grande qu'avant.
+
+Maintenez AC pour supprimer tous les calculs. L'appli demande confirmation et vous pouvez annuler juste après. Les constantes enregistrées sont conservées.
+
+Le panneau des constantes affiche les valeurs de π et e.
