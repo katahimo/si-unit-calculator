@@ -19,6 +19,8 @@ import {
   UNCATEGORIZED_CATEGORY_ID,
 } from "@/lib/calculator-store";
 import { resolveCalculatorLayout } from "@/lib/calculator-layout";
+import { NOTEBOOK_TEXT_METRICS } from "@/lib/expression-text-size";
+import { useGlobalSettings } from "@/lib/global-settings";
 import { toHalfWidthAscii } from "@/lib/fullwidth-input";
 import { localizedText, type AppLanguage } from "@/lib/i18n";
 import { clampSelectionRange, getLocalConstantFieldSuggestions, getStepFieldSuggestions, mapCombinedSelectionToExpressionRange } from "@/lib/notebook-constant-suggestions";
@@ -192,7 +194,8 @@ export function NotebookEditorSheet({
   globalConstants, notebookCategories, onCreateCategory, onSave, onClose,
 }: Props) {
   const colors = useColors();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { fontSize } = NOTEBOOK_TEXT_METRICS[useGlobalSettings().expressionTextSize];
+  const styles = useMemo(() => createStyles(colors, fontSize), [colors, fontSize]);
   const copy = COPY[language];
   // シートは OS のキーボードから自分で逃げる（判断は lib/sheet-layout.ts。理由はそちらのコメント）。
   const { fontScale, height: windowHeight } = useWindowDimensions();
@@ -862,7 +865,8 @@ export function NotebookEditorSheet({
                 </View>
                 <Text style={styles.fieldSubLabel}>{copy.resultTitleLabel}</Text>
                 <CaretTextInput value={step.title} onChangeText={(text) => updateStep(step.id, { title: text })} onFocus={focusPlainField} placeholder={copy.resultTitlePlaceholder} placeholderTextColor={colors.placeholder} style={[styles.stepInput, styles.stepFieldBelow]} />
-                <CaretTextInput value={step.targetUnit} onChangeText={(text) => updateStep(step.id, { targetUnit: text })} onFocus={focusPlainField} placeholder={copy.outputUnitLabel} placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} style={[styles.stepInput, styles.stepFieldBelow]} />
+                <Text style={styles.fieldSubLabel}>{copy.outputUnitLabel}</Text>
+                <CaretTextInput value={step.targetUnit} onChangeText={(text) => updateStep(step.id, { targetUnit: text })} onFocus={focusPlainField} accessibilityLabel={copy.outputUnitLabel} placeholder="mA" placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} style={[styles.stepInput, styles.stepFieldBelow]} />
               </View>
               );
             })}
@@ -898,7 +902,7 @@ export function NotebookEditorSheet({
   );
 }
 
-const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
+const createStyles = (colors: ThemeColorPalette, expressionFontSize: number) => StyleSheet.create({
   buttonPressed: { opacity: 0.72, transform: [{ scale: 0.97 }] }, iconPressed: { opacity: 0.55 },
   modalBackdrop: { backgroundColor: colors.overlay, flex: 1, justifyContent: "flex-end" }, sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, maxHeight: "92%", paddingBottom: 36, paddingHorizontal: 22, paddingTop: 10 }, sheetHandle: { alignSelf: "center", backgroundColor: colors.border, borderRadius: 3, height: 5, width: 42 }, sheetHeader: { alignItems: "flex-start", flexDirection: "row", justifyContent: "space-between", paddingBottom: 16, paddingTop: 17 }, sheetTitle: { color: colors.foreground, fontSize: 21, fontWeight: "700" }, closeButton: { alignItems: "center", backgroundColor: colors.surfaceSecondary, borderRadius: 18, height: 36, justifyContent: "center", width: 36 },
   fieldLabel: { color: colors.foreground, fontSize: 13, fontWeight: "700", marginBottom: 7, marginTop: 12 }, hintText: { color: colors.muted, fontSize: 11, lineHeight: 16, marginBottom: 8, marginTop: -4 }, input: { backgroundColor: colors.background, borderColor: colors.border, borderRadius: 12, borderWidth: 1, color: colors.foreground, fontFamily: mono, fontSize: 16, minHeight: 48, paddingHorizontal: 14 }, error: { color: colors.error, fontSize: 13, lineHeight: 19, marginTop: 11 }, saveButton: { alignItems: "center", backgroundColor: colors.primaryFill, borderRadius: 13, marginTop: 22, minHeight: 52, justifyContent: "center" }, saveText: { color: colors.onPrimary, fontSize: 16, fontWeight: "700" },
@@ -923,11 +927,12 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   inlineCategoryInput: { flex: 1, minHeight: 44 },
   inlineCategoryButton: { alignItems: "center", backgroundColor: colors.primaryFill, borderRadius: 10, justifyContent: "center", paddingHorizontal: 16 },
   inlineCategoryButtonText: { color: colors.onPrimary, fontSize: 13, fontWeight: "800" },
-  stepCard: { backgroundColor: colors.background, borderColor: colors.border, borderRadius: 13, borderWidth: 1, marginTop: 8, padding: 11 }, stepHeader: { alignItems: "center", flexDirection: "row", gap: 8, justifyContent: "space-between" }, removeStepText: { color: colors.error, fontSize: 12, fontWeight: "700" }, stepInput: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 10, borderWidth: 1, color: colors.foreground, fontFamily: mono, fontSize: 14, minHeight: 42, paddingHorizontal: 12 },
+  stepCard: { backgroundColor: colors.background, borderColor: colors.border, borderRadius: 13, borderWidth: 1, marginTop: 8, padding: 11 }, stepHeader: { alignItems: "center", flexDirection: "row", gap: 8, justifyContent: "space-between" }, removeStepText: { color: colors.error, fontSize: 12, fontWeight: "700" }, stepInput: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 10, borderWidth: 1, color: colors.foreground, fontFamily: mono, fontSize: expressionFontSize, minHeight: 42, paddingHorizontal: 12 },
   // 見出し行（削除ボタンと同じ行）に置く欄。**`flex: 1` が無いと TextInput の幅がプレースホルダの
   // 文字幅で止まり、行の余白をタップしても何も起きない**（実機で「左の薄い文字を押すとやっと
   // キーボードが出た」と報告された）。欄そのものも下線だけでは入力欄と分からないので枠付きの箱にする。
-  stepHeaderInput: { flex: 1 },
+  // `minWidth: 0` が無いと、Web では文字を大きくしたときに欄が縮まず、削除ボタンがカードの外へ出る。
+  stepHeaderInput: { flex: 1, minWidth: 0 },
   stepFieldBelow: { marginTop: 6 }, addStepButton: { alignItems: "center", borderColor: colors.primaryBorder, borderRadius: 11, borderStyle: "dashed", borderWidth: 1, marginTop: 10, paddingVertical: 11 }, addStepText: { color: colors.primary, fontSize: 13, fontWeight: "800" },
   latexPreview: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 10, borderWidth: 1, marginTop: 8, padding: 10 },
   formulaExplanationInput: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 10, borderWidth: 1, color: colors.foreground, flex: 1, fontSize: 14, lineHeight: 19, minHeight: 42, paddingHorizontal: 12, paddingVertical: 6, textAlignVertical: "top" },
