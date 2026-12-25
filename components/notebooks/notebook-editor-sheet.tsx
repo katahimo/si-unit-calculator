@@ -865,7 +865,8 @@ export function NotebookEditorSheet({
                 </View>
                 <Text style={styles.fieldSubLabel}>{copy.resultTitleLabel}</Text>
                 <CaretTextInput value={step.title} onChangeText={(text) => updateStep(step.id, { title: text })} onFocus={focusPlainField} placeholder={copy.resultTitlePlaceholder} placeholderTextColor={colors.placeholder} style={[styles.stepInput, styles.stepFieldBelow]} />
-                <CaretTextInput value={step.targetUnit} onChangeText={(text) => updateStep(step.id, { targetUnit: text })} onFocus={focusPlainField} placeholder={copy.outputUnitLabel} placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} style={[styles.stepInput, styles.stepFieldBelow]} />
+                <Text style={styles.fieldSubLabel}>{copy.outputUnitLabel}</Text>
+                <CaretTextInput value={step.targetUnit} onChangeText={(text) => updateStep(step.id, { targetUnit: text })} onFocus={focusPlainField} accessibilityLabel={copy.outputUnitLabel} placeholder="mA" placeholderTextColor={colors.placeholder} autoCapitalize="none" autoCorrect={false} style={[styles.stepInput, styles.stepFieldBelow]} />
               </View>
               );
             })}
