@@ -43,6 +43,8 @@ describe("拡張機能の複数行シート", () => {
     expect(read("significant", "12V / 4.7kΩ", "1/3")).toEqual(["≈ 2.6 mA", "= 0.333333"]);
     expect(read("scientific", "3×10^8m/s × 2s")).toEqual(["= 6×10⁸ m"]);
     expect(evaluateSheet([{ ...createLine(1, "10^7/100Hz"), unit: "h" }], { ...options, notation: "scientific" })[0].answer).toMatchObject({ prefix: "", value: "≈ 2.78×10", exponent: 1 });
+    const third = (maxDigits: number) => evaluateSheet(sheet("1/3"), { ...options, maxDigits, notation: "scientific" })[0].answer?.text;
+    expect([third(4), third(6), third(0)]).toEqual(["3.333×10⁻¹", "3.33333×10⁻¹", "3.333333333333333×10⁻¹"]);
     expect(read("HEX", "255", "12V / 4.7kΩ")).toEqual(["= 0xFF", "= 2.55319 mA"]);
     expect(evaluateSheet(sheet("1/3", "255"), options).map(({ answer }) => answer?.offers.includes("exact"))).toEqual([true, false]);
   });

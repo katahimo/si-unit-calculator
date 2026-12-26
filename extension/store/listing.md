@@ -22,7 +22,8 @@ UnitCalc is a calculator for Chrome's side panel that computes with units, not j
 
 (500m + 1km) ÷ 1min = 25 m/s
 2kg × 9.8m/s² = 19.6 N
-1kΩ × 1mA = 1 V
+R = 4.7kΩ
+12V ÷ R = 2.55319 mA
 
 ONE CALCULATION PER LINE
 Every line has a number. Write #1 to use the answer of line 1. Change an earlier line and the lines that use it update.
@@ -58,7 +59,8 @@ UnitCalc は、数字だけでなく単位も含めて計算する電卓です�
 
 (500m + 1km) ÷ 1min = 25 m/s
 2kg × 9.8m/s² = 19.6 N
-1kΩ × 1mA = 1 V
+R = 4.7kΩ
+12V ÷ R = 2.55319 mA
 
 ■ 1行に1つの計算
 行には番号が付きます。#1 と書けば、1行目の答えを使えます。前の行を直すと、その答えを使う行も計算し直します。
@@ -94,7 +96,8 @@ UnitCalc es una calculadora para el panel lateral de Chrome que calcula con las 
 
 (500m + 1km) ÷ 1min = 25 m/s
 2kg × 9.8m/s² = 19,6 N
-1kΩ × 1mA = 1 V
+R = 4.7kΩ
+12V ÷ R = 2,55319 mA
 
 UN CÁLCULO POR LÍNEA
 Cada línea tiene un número. Escribe #1 para usar el resultado de la línea 1. Si cambias una línea anterior, se recalculan las que la usan.
@@ -130,7 +133,8 @@ UnitCalc é uma calculadora para o painel lateral do Chrome que calcula com as u
 
 (500m + 1km) ÷ 1min = 25 m/s
 2kg × 9.8m/s² = 19,6 N
-1kΩ × 1mA = 1 V
+R = 4.7kΩ
+12V ÷ R = 2,55319 mA
 
 UM CÁLCULO POR LINHA
 Cada linha tem um número. Escreva #1 para usar o resultado da linha 1. Se você mudar uma linha anterior, as que dependem dela são recalculadas.
@@ -166,7 +170,8 @@ UnitCalc ist ein Einheitenrechner für die Seitenleiste von Chrome. Er rechnet m
 
 (500m + 1km) ÷ 1min = 25 m/s
 2kg × 9.8m/s² = 19,6 N
-1kΩ × 1mA = 1 V
+R = 4.7kΩ
+12V ÷ R = 2,55319 mA
 
 EINE BERECHNUNG PRO ZEILE
 Jede Zeile hat eine Nummer. Mit #1 rechnest du mit dem Ergebnis von Zeile 1 weiter. Änderst du eine frühere Zeile, werden alle Zeilen neu berechnet, die sie verwenden.
@@ -202,7 +207,8 @@ UnitCalc est une calculatrice pour le panneau latéral de Chrome qui calcule ave
 
 (500m + 1km) ÷ 1min = 25 m/s
 2kg × 9.8m/s² = 19,6 N
-1kΩ × 1mA = 1 V
+R = 4.7kΩ
+12V ÷ R = 2,55319 mA
 
 UN CALCUL PAR LIGNE
 Chaque ligne a un numéro. Écrivez #1 pour reprendre le résultat de la ligne 1. Si vous modifiez une ligne, celles qui l'utilisent se recalculent.

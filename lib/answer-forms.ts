@@ -17,17 +17,19 @@ export type AnswerForms = {
 export const NO_ANSWER_FORMS: AnswerForms = { significant: null, exact: null, scientific: null };
 
 /** 入力中の行と過去の行が同じ規則で読み替わるよう、必ずこの関数を通す。 */
-export function resolveAnswerForms({ expression, numeric, unit, locale }: {
+export function resolveAnswerForms({ expression, numeric, unit, locale, maxDigits }: {
   expression: string;
   /** 画面に出している数値（表示単位へ換算済み）。 */
   numeric: number;
   /** 換算に使った表示単位。SI表記のままなら空文字。 */
   unit: string;
   locale: string;
+  /** 有効数字を読めない科学表記の桁数。省くと10桁。 */
+  maxDigits?: number;
 }): AnswerForms {
   // °C・°F への換算を挟むと桁では追えなくなるので null に落ちる。
   const significantDigits = significantDigitsAfterConversion(inferSignificantDigits(expression), unit);
-  const scientific = toScientificNotation(numeric, { significantDigits, locale });
+  const scientific = toScientificNotation(numeric, { significantDigits, locale, maxDigits });
   const found = findExactValue(numeric);
   return {
     significant: toSignificantDecimal(numeric, { significantDigits, locale }),

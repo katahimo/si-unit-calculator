@@ -71,7 +71,7 @@ function describeAnswer(line: SheetLine, quantity: Quantity, analysis: Expressio
     ? convertQuantity(quantity, unit, locale)
     : { value: quantity.siValue, unit: isDimensionless(quantity.dimension) ? "" : formatDimension(quantity.dimension, locale) };
   const body = definedSymbolOf(line.expression) ? definitionBody(line.expression) : line.expression;
-  const forms = resolveAnswerForms({ expression: body, numeric: shown.value, unit, locale });
+  const forms = resolveAnswerForms({ expression: body, numeric: shown.value, unit, locale, maxDigits });
   const offers: Notation[] = VALUE_FORMS.filter((form) => form !== "decimal" && forms[form]);
   // 表示単位が付いていると画面の数値と SI の値が違うので、2進などでは出さない。
   if (!unit && canRepresentInBase(quantity)) offers.push("BIN", "OCT", "HEX");

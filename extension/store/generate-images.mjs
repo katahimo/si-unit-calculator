@@ -59,8 +59,8 @@ const HEADLINES = {
 
 const SPEED = "(500m + 1km) ÷ 1min";
 const ENERGY = (mass) => [`${mass} × 9.8m/s²`, "#1 × 3m", "#2 ÷ 10s"];
-const BASIC = [SPEED, "2kg × 9.8m/s²", "1kΩ × 1mA", "470µF × 12V", "12V ÷ 4.7kΩ"];
-const BASIC_ANSWERS = ["25 m/s", "19.6 N", "1 V", "5.64 mC", "2.55319 mA"];
+const BASIC = [SPEED, "2kg × 9.8m/s²", "R = 4.7kΩ", "12V ÷ R", "R × 470µF"];
+const BASIC_ANSWERS = ["25 m/s", "19.6 N", "", "2.55319 mA", "2.209 s"];
 
 const styles = `* { box-sizing: border-box; margin: 0 }
   body { background: #12587A; color: #fff; font-family: Inter, "Noto Sans JP", "WenQuanYi Zen Hei", sans-serif; overflow: hidden; position: relative }

@@ -7,7 +7,7 @@
  * 全部組み立てられていて、そこへ「有効桁を持った量」を混ぜると全面書き直しになるため。
  */
 
-import { IDENTIFIER_PATTERN, NUMBER_TOKEN_PATTERN, formatNumberForLocale, isUnitStart, normalizeExpression, parseUnit, unitSuffixEnd } from "@/lib/units";
+import { IDENTIFIER_PATTERN, NUMBER_TOKEN_PATTERN, formatNumberForLocale, isUnlimitedDisplayDigits, isUnitStart, normalizeExpression, parseUnit, unitSuffixEnd } from "@/lib/units";
 
 export type ScientificNotation = {
   /** ロケール整形済みの仮数（絶対値が1以上10未満）。有効数字ぶんの末尾の0を保つ。 */
@@ -637,11 +637,11 @@ export function significantDigitsAfterConversion(digits: number | null, displayU
  */
 export function toScientificNotation(
   value: number,
-  options: { significantDigits?: number | null; locale?: string } = {},
+  options: { significantDigits?: number | null; locale?: string; maxDigits?: number } = {},
 ): ScientificNotation | null {
   if (!Number.isFinite(value) || value === 0) return null;
   const digits = roundingDigits(options.significantDigits);
-  const exponential = digits === null ? trimmed(value) : value.toExponential(digits - 1);
+  const exponential = digits === null ? trimmed(value, options.maxDigits) : value.toExponential(digits - 1);
   const parsed = /^(-?)(\d(?:\.\d+)?)e([+-]\d+)$/.exec(exponential);
   if (!parsed) return null;
   const [, sign, rawMantissa, rawExponent] = parsed;
@@ -720,9 +720,10 @@ export function toSignificantDecimal(
   return { text: `${changed ? "≈ " : ""}${localized}`, significantDigits: digits, roundedFrom: changed ? plain : null };
 }
 
-/** 桁数を指定しないときの仮数。倍精度の丸め誤差（2.5531914893617023）をそのまま出さない。 */
-function trimmed(value: number): string {
-  const exponential = value.toExponential(MAX_MANTISSA_DIGITS - 1);
+/** 有効数字を読めないときの仮数。倍精度の丸め誤差（2.5531914893617023）をそのまま出さない。maxDigits は小数表示と同じ桁数の設定。 */
+function trimmed(value: number, maxDigits: number = MAX_MANTISSA_DIGITS): string {
+  if (isUnlimitedDisplayDigits(maxDigits)) return value.toExponential();
+  const exponential = value.toExponential(Math.max(1, Math.min(MAX_MANTISSA_DIGITS, Math.round(maxDigits))) - 1);
   const parsed = /^(-?\d(?:\.\d+)?)e([+-]\d+)$/.exec(exponential);
   if (!parsed) return exponential;
   const mantissa = parsed[1].includes(".") ? parsed[1].replace(/0+$/, "").replace(/\.$/, "") : parsed[1];
