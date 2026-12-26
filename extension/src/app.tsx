@@ -13,7 +13,7 @@ import { AnswerUnits, ExpressionUnits } from "./unit-chips";
 
 const EXAMPLE = ["R = 4.7kΩ", "12V / R", "#2 × 10kΩ"];
 
-/** 下に出す案内。`undo` は削除前の行で、次に何か書き換えたら案内ごと消える。 */
+/** 確認は上端、案内は下端に出す。`undo` は削除前の行で、次に何か書き換えたら案内ごと消える。 */
 type Notice = { kind: "confirmClear" } | { kind: "message"; text: string; undo?: SheetLine[] };
 
 export function App({ initial }: { initial: PanelState }) {
@@ -165,13 +165,22 @@ export function App({ initial }: { initial: PanelState }) {
 
   return (
     <div className="panel" style={{ "--text-size": `${metrics.fontSize - 4}px`, "--line-height": `${metrics.lineHeight - 4}px` } as React.CSSProperties}>
-      <header>
-        <h1>{isSettingsOpen ? copy.settings : "UnitCalc"}</h1>
-        {isSettingsOpen || isEmpty ? null : <button className="text-button" onClick={() => setNotice({ kind: "confirmClear" })} type="button">{copy.clearAll}</button>}
-        <button className="text-button" onClick={() => { pendingFocus.current = isSettingsOpen ? { id: active.id, caret: Infinity } : null; setNotice(null); setSettingsOpen(!isSettingsOpen); }} type="button">
-          {isSettingsOpen ? copy.back : copy.settings}
-        </button>
-      </header>
+      {/* 確認は押したボタンと同じ場所に出す。パネルは縦に長く、下端に出すと気付かれない。 */}
+      {notice?.kind === "confirmClear" ? (
+        <header className="confirm" role="alert">
+          <h1>{copy.confirmClear}</h1>
+          <button className="text-button danger" onClick={clearAll} type="button">{copy.clearAll}</button>
+          <button className="text-button" onClick={() => setNotice(null)} type="button">{copy.cancel}</button>
+        </header>
+      ) : (
+        <header>
+          <h1>{isSettingsOpen ? copy.settings : "UnitCalc"}</h1>
+          {isSettingsOpen || isEmpty ? null : <button className="text-button" onClick={() => setNotice({ kind: "confirmClear" })} type="button">{copy.clearAll}</button>}
+          <button className="text-button" onClick={() => { pendingFocus.current = isSettingsOpen ? { id: active.id, caret: Infinity } : null; setNotice(null); setSettingsOpen(!isSettingsOpen); }} type="button">
+            {isSettingsOpen ? copy.back : copy.settings}
+          </button>
+        </header>
+      )}
       {isSettingsOpen ? <SettingsView copy={copy} onChange={(next) => commit({ settings: next })} settings={settings} /> : (
         <main className="sheet" onClick={(event) => { if (event.target === event.currentTarget) startNewLine(); }}>
           <ol>
@@ -217,15 +226,10 @@ export function App({ initial }: { initial: PanelState }) {
           ) : null}
         </main>
       )}
-      {notice ? (
+      {notice?.kind === "message" ? (
         <footer role="status">
-          <span>{notice.kind === "confirmClear" ? copy.confirmClear : notice.text}</span>
-          {notice.kind === "confirmClear" ? (
-            <>
-              <button className="text-button danger" onClick={clearAll} type="button">{copy.clearAll}</button>
-              <button className="text-button" onClick={() => setNotice(null)} type="button">{copy.cancel}</button>
-            </>
-          ) : notice.undo ? <button className="text-button" onClick={() => { if (notice.undo) changeLines(notice.undo); }} type="button">{copy.undo}</button> : null}
+          <span>{notice.text}</span>
+          {notice.undo ? <button className="text-button" onClick={() => { if (notice.undo) changeLines(notice.undo); }} type="button">{copy.undo}</button> : null}
         </footer>
       ) : null}
     </div>
