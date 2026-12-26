@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { useUnitRail } from "@/hooks/use-unit-rail";
+import { useUnitRail, type PinnedUnit } from "@/hooks/use-unit-rail";
 import { PREFIX_KEYS } from "@/lib/expression-keyboard";
 import { localizedText, type AppLanguage } from "@/lib/i18n";
 import { unitGroupName } from "@/lib/unit-group-names";
@@ -32,12 +32,13 @@ function typedPrefix(expression: string, { end, start }: { start: number; end: n
 }
 
 /** 編集中の行の下に出す、式へ入れる単位の候補。候補の決め方はアプリと同じ useUnitRail。 */
-export function ExpressionUnits({ copy, evaluated, language, onApply, others, selection }: {
+export function ExpressionUnits({ copy, evaluated, language, onApply, others, pinnedUnit, selection }: {
   copy: Copy;
   evaluated: EvaluatedLine;
   language: AppLanguage;
   onApply: (symbol: string, range: { start: number; end: number }) => void;
   others: readonly EvaluatedLine[];
+  pinnedUnit: PinnedUnit | null;
   selection: { start: number; end: number };
 }) {
   const { analysis, error, identifiers, line } = evaluated;
@@ -46,7 +47,7 @@ export function ExpressionUnits({ copy, evaluated, language, onApply, others, se
     [others],
   );
   const prefixEntry = useMemo(() => typedPrefix(line.expression, selection), [line.expression, selection]);
-  const rail = useUnitRail({ analysis, expression: line.expression, identifiers, prefixEntry, recentExamples, requiredGroup: requiredUnitGroupFromError(error), selection, unitSystem });
+  const rail = useUnitRail({ analysis, expression: line.expression, identifiers, pinnedUnit, prefixEntry, recentExamples, requiredGroup: requiredUnitGroupFromError(error), selection, unitSystem });
   return (
     <div className="chips">
       <select aria-label={copy.unitCategory} onChange={(event) => rail.selectGroup(event.target.value || null)} value={rail.group?.id ?? ""}>
@@ -54,7 +55,7 @@ export function ExpressionUnits({ copy, evaluated, language, onApply, others, se
         {rail.groups.map((group) => <option key={group.id} value={group.id}>{unitGroupName(group.id, language) ?? group.label}</option>)}
       </select>
       {rail.candidates.map(({ unit }: UnitSuggestion) => (
-        <UnitChip key={unit.symbol} label={unitTitle(unit, language)} onClick={() => onApply(unit.symbol, rail.target)} unit={unit.symbol} />
+        <UnitChip isSelected={pinnedUnit !== null && unit.symbol === (pinnedUnit.canonical ?? pinnedUnit.text)} key={unit.symbol} label={unitTitle(unit, language)} onClick={() => onApply(unit.symbol, rail.target)} unit={unit.symbol} />
       ))}
       {rail.candidates.length ? null : <span className="muted">{copy.noCandidates}</span>}
     </div>

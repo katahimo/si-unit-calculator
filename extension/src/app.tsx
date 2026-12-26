@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 
+import type { PinnedUnit } from "@/hooks/use-unit-rail";
 import { CALCULATOR_TEXT_METRICS } from "@/lib/expression-text-size";
 import { lineReference } from "@/lib/history-auto-constants";
 import { LANGUAGE_META } from "@/lib/i18n";
@@ -16,6 +17,9 @@ const EXAMPLE = ["R = 4.7kΩ", "12V / R", "#2 × 10kΩ"];
 /** 確認は上端、案内は下端に出す。`undo` は削除前の行で、次に何か書き換えたら案内ごと消える。 */
 type Notice = { kind: "confirmClear" } | { kind: "message"; text: string; undo?: SheetLine[] };
 
+/** 押した単位の候補。式の単位は、式が書き換わったら範囲がずれるので無効になる。 */
+type UnitMenu = { kind: "answer"; id: string } | { kind: "expression"; id: string; expression: string; unit: PinnedUnit };
+
 export function App({ initial }: { initial: PanelState }) {
   const [state, setState] = useState(initial);
   const { lines, settings } = state;
@@ -23,7 +27,7 @@ export function App({ initial }: { initial: PanelState }) {
   const [activeId, setActiveId] = useState(() => initial.lines.at(-1)?.id ?? "");
   const [caret, setCaret] = useState<Caret>({ start: 0, end: 0 });
   const [isComposing, setComposing] = useState(false);
-  const [unitMenuId, setUnitMenuId] = useState<string | null>(null);
+  const [unitMenu, setUnitMenu] = useState<UnitMenu | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const fields = useRef(new Map<string, HTMLTextAreaElement>());
   const pendingFocus = useRef<{ id: string; caret: number } | null>({ id: activeId, caret: Infinity });
@@ -58,7 +62,7 @@ export function App({ initial }: { initial: PanelState }) {
   const changeLines = (next: SheetLine[], message: Notice | null = null) => {
     commit({ lines: next });
     setNotice(message);
-    setUnitMenuId(null);
+    setUnitMenu(null);
   };
   const updateLine = (id: string, patch: Partial<SheetLine>) => lines.map((line) => (line.id === id ? { ...line, ...patch } : line));
 
@@ -79,6 +83,25 @@ export function App({ initial }: { initial: PanelState }) {
     field.focus();
     if (range) field.setSelectionRange(range.start, range.end);
     document.execCommand("insertText", false, text);
+  };
+
+  /** 式の中を押した。単位の上ならその単位を替える候補を開き、もう一度押すか、ほかの所を押すと閉じる。 */
+  const pressExpression = (line: SheetLine, unit: PinnedUnit | null) => {
+    const isOpen = unitMenu?.kind === "expression" && unitMenu.id === line.id && unitMenu.unit.start === unit?.start;
+    if (!unit || isOpen) {
+      setUnitMenu(null);
+      return;
+    }
+    fields.current.get(line.id)?.setSelectionRange(unit.end, unit.end);
+    setCaret({ start: unit.end, end: unit.end });
+    setUnitMenu({ kind: "expression", id: line.id, expression: line.expression, unit });
+  };
+
+  const applyExpressionUnit = (id: string, symbol: string, { end, start }: Caret, isPinned: boolean) => {
+    insertText(id, symbol, { start, end });
+    const field = fields.current.get(id);
+    // 替えたあとも開いたままにして、続けて選び直せるようにする。
+    if (isPinned && field) setUnitMenu({ kind: "expression", id, expression: field.value, unit: { start, end: start + symbol.length, text: symbol, canonical: symbol, isUnknown: false } });
   };
 
   const deleteLine = (index: number, message: Notice | null) => {
@@ -187,7 +210,8 @@ export function App({ initial }: { initial: PanelState }) {
             {evaluated.map((item, index) => {
               const { answer, line } = item;
               const isActive = line.id === active.id;
-              const isUnitMenuOpen = unitMenuId === line.id && answer !== null;
+              const isUnitMenuOpen = unitMenu?.kind === "answer" && unitMenu.id === line.id && answer !== null;
+              const pinnedUnit = unitMenu?.kind === "expression" && unitMenu.id === line.id && unitMenu.expression === line.expression ? unitMenu.unit : null;
               const reference = lineReference(line.number);
               return (
                 <LineRow
@@ -207,11 +231,18 @@ export function App({ initial }: { initial: PanelState }) {
                   onInsertReference={() => insertText(active.id, reference)}
                   onKeyDown={(event) => handleKeyDown(event, index)}
                   onPaste={(event) => handlePaste(event, line.id)}
-                  onSelect={(nextCaret) => { setActiveId(line.id); setCaret(nextCaret); }}
-                  onToggleUnitMenu={() => setUnitMenuId(isUnitMenuOpen ? null : line.id)}
+                  onPressExpression={(unit) => pressExpression(line, unit)}
+                  onSelect={(nextCaret) => {
+                    // カーソルが動いたら、開いていた候補はもう今の場所のものではない。
+                    if (!isActive || nextCaret.start !== caret.start || nextCaret.end !== caret.end) setUnitMenu(null);
+                    setActiveId(line.id);
+                    setCaret(nextCaret);
+                  }}
+                  onToggleUnitMenu={() => setUnitMenu(isUnitMenuOpen ? null : { kind: "answer", id: line.id })}
+                  pinnedUnit={pinnedUnit}
                 >
                   {isUnitMenuOpen ? <AnswerUnits copy={copy} evaluated={item} language={settings.language} onSelect={(unit) => commit({ lines: updateLine(line.id, { unit }) })} />
-                    : isActive && line.expression.trim() ? <ExpressionUnits copy={copy} evaluated={item} language={settings.language} onApply={(symbol, range) => insertText(line.id, symbol, range)} others={evaluated} selection={caret} />
+                    : isActive && line.expression.trim() ? <ExpressionUnits copy={copy} evaluated={item} key={pinnedUnit?.start} language={settings.language} onApply={(symbol, range) => applyExpressionUnit(line.id, symbol, range, pinnedUnit !== null)} others={evaluated} pinnedUnit={pinnedUnit} selection={caret} />
                     : null}
                 </LineRow>
               );

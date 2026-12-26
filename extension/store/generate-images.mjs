@@ -95,7 +95,7 @@ async function capturePanel({ context, url }, { active = 0, answers, colorScheme
     { digits: 6, language, textSize: "standard" },
   ]);
   await page.reload();
-  await page.locator("textarea").nth(active).click();
+  await page.locator("textarea").nth(active).focus();
   await page.keyboard.press("End");
   await steps?.(page);
   await page.mouse.move(0, 0);
