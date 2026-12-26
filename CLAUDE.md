@@ -117,6 +117,7 @@ Expo/React Native製の単位計算アプリ。Google Play（Android）のクロ
 - **結果に出す桁数の上限は設定タブで変えられる**（`resultDigits`。既定6桁。2026-09-21）。**有効数字の推定（`lib/significant-figures.ts`）とは別物**で、こちらは「桁が読めなかったときでも画面に10桁並べない」ための表示上の切り詰め。式から桁が読めるときは有効数字の丸めが先に効くので、ここで止まるのは `3.677493750 kW` のような生値だけ（プリセット376手順のうち91件がこれに当たっていた。内訳は有効1桁50件・桁が読めない41件で、どちらも方針の帰結でバグではない）。
   - 実装は `formatNumberForLocale(value, locale, maxDigits)` の第3引数。**既定値は `MAX_DISPLAY_DIGITS`（10）＝従来どおり**なので、渡さない呼び出し元の挙動は変わらない。`formatQuantity` の第4引数も同じ。
   - **`Intl` を通さない経路にも掛けること。** `formatNumberForLocale` は `|v| >= 1e7` と `< 1e-6` で `formatNumber` へ逃がすので、そちらにも `toPrecision` を掛けないと大きい値・小さい値だけ上限が効かない。
+  - **電卓の 10ⁿ にも効く**（`resolveAnswerForms` の `maxDigits`。2026-12-26）。有効数字を読めた式では有効数字が優先。
   - **PDFの書き出し（`exportNotebookDocument`）にも必ず渡すこと。** 渡さないとPDFだけ10桁のまま出て画面と値が食い違う（`resolveNotebookStepDisplay` を画面とPDFで共有しているのと同じ理由。CodeRabbitが#79で**diff範囲外のコメント**として検出した——`get_review_comments` には出ない経路なので、レビュー本文も必ず読む）。`tests/notebook-export-model.test.ts` で固定。
   - 設定は**電卓の結果・計算ノート（画面／一覧のプレビュー／PDF）・グローバル定数の一覧**へ引き回してある。引き回しの入口は `evaluateNotebookSteps` と `resolveNotebookStepDisplay` の末尾引数、および `buildNotebookExportModelOptions.maxDigits`。**画面コンポーネントは props で受ける**（`NotebookDetail` / `NotebookList` の `resultDigits`）ので、`useMemo` の依存配列に必ず入れる（入れないと設定を変えても再計算されない）。
   - **切り詰めたときは、切り詰めていない値を小さく併記する**（`displayDigitsRoundedFrom`。2026-09-21）。4桁にしていると `2.553 mA` が**ちょうどの値と見分けられない**（利用者からの指摘）。有効数字の丸め（`toSignificantDecimal` の `roundedFrom`）が既に同じ形で元の値を出しているので、見せ方をそろえる。

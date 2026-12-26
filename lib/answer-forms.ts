@@ -24,8 +24,8 @@ export function resolveAnswerForms({ expression, numeric, unit, locale, maxDigit
   /** 換算に使った表示単位。SI表記のままなら空文字。 */
   unit: string;
   locale: string;
-  /** 有効数字を読めない科学表記の桁数。省くと10桁。 */
-  maxDigits?: number;
+  /** 設定の桁数。有効数字を読めない科学表記に効く。 */
+  maxDigits: number;
 }): AnswerForms {
   // °C・°F への換算を挟むと桁では追えなくなるので null に落ちる。
   const significantDigits = significantDigitsAfterConversion(inferSignificantDigits(expression), unit);
