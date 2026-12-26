@@ -39,7 +39,12 @@ export function App({ initial }: { initial: PanelState }) {
   const activeIndex = Math.max(0, lines.findIndex((line) => line.id === activeId));
   const active = lines[activeIndex];
 
-  useEffect(() => onStateChangedElsewhere(setState), []);
+  useEffect(() => onStateChangedElsewhere((next) => {
+    setState(next);
+    // 古い行を持った「元に戻す」を残すと、別のパネルで書いた行を消してしまう。
+    setNotice(null);
+    setUnitMenu(null);
+  }), []);
   useEffect(() => { document.documentElement.lang = settings.language; }, [settings.language]);
   useLayoutEffect(() => {
     const target = pendingFocus.current;
@@ -69,8 +74,8 @@ export function App({ initial }: { initial: PanelState }) {
 
   const changeExpression = (id: string, text: string, nextCaret: Caret, composing: boolean) => {
     // 変換の途中で文字を差し替えると IME が壊れるので、確定してから半角にそろえる。
-    const expression = composing ? text : normalizeTyped(text);
-    const position = composing ? nextCaret.end : normalizeTyped(text.slice(0, nextCaret.end)).length;
+    const expression = composing ? text : normalizeTyped(text, locale);
+    const position = composing ? nextCaret.end : normalizeTyped(text.slice(0, nextCaret.end), locale).length;
     if (expression !== text) pendingFocus.current = { id, caret: position };
     setComposing(composing);
     setCaret(expression === text ? nextCaret : { start: position, end: position });
@@ -155,7 +160,7 @@ export function App({ initial }: { initial: PanelState }) {
 
   /** 複数行の貼り付け。1行目はカーソルの位置へ、残りはいちばん下へ1行ずつ足す。 */
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>, id: string) => {
-    const [first, ...rest] = event.clipboardData.getData("text").split(/\r?\n/).map((text) => normalizeTyped(text).trim()).filter(Boolean);
+    const [first, ...rest] = event.clipboardData.getData("text").split(/\r?\n/).map((text) => normalizeTyped(text, locale).trim()).filter(Boolean);
     if (!rest.length) return;
     event.preventDefault();
     const { selectionEnd, selectionStart, value } = event.currentTarget;
@@ -257,7 +262,7 @@ export function App({ initial }: { initial: PanelState }) {
                   onToggleUnitMenu={() => setUnitMenu(isUnitMenuOpen ? null : { kind: "answer", id: line.id })}
                   pinnedUnit={pinnedUnit}
                 >
-                  {isUnitMenuOpen ? <AnswerUnits copy={copy} evaluated={item} language={settings.language} onSelect={(unit) => commit({ lines: updateLine(line.id, { unit }) })} />
+                  {isUnitMenuOpen ? <AnswerUnits copy={copy} evaluated={item} language={settings.language} onSelect={(unit) => { commit({ lines: updateLine(line.id, { unit }) }); setNotice(null); }} />
                     : isActive && line.expression.trim() ? <ExpressionUnits copy={copy} evaluated={item} key={pinnedUnit?.start} language={settings.language} onApply={(symbol, range) => applyExpressionUnit(line.id, symbol, range, pinnedUnit !== null)} others={evaluated} pinnedUnit={pinnedUnit} selection={caret} />
                     : null}
                 </LineRow>

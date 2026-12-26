@@ -59,8 +59,12 @@ export const createLine = (number: number, expression = ""): SheetLine => ({ id:
 export const nextNumber = (lines: readonly SheetLine[]) => (lines.at(-1)?.number ?? 0) + 1;
 
 /** 打った文字を式の表記にそろえる。`Ω` は PC のキーボードに無いので、`4.7kohm` から直す。 */
-export const normalizeTyped = (text: string) =>
-  toHalfWidthAscii(text.replace(/[\r\n]+/g, " ")).replace(/(\d\s*[pnuµmkMG]?)ohm/gi, "$1Ω");
+export function normalizeTyped(text: string, locale: string): string {
+  const typed = toHalfWidthAscii(text.replace(/[\r\n]+/g, " ")).replace(/(\d\s*[pnuµmkMG]?)ohm/gi, "$1Ω");
+  // 独語などのテンキーは小数点に `,` を打つ。`,` を引数の区切りに使う関数は atan2 だけ。
+  const isDecimalComma = (1.5).toLocaleString(locale).includes(",") && !typed.includes("atan2");
+  return isDecimalComma ? typed.replace(/(\d),(?=\d)/g, "$1.") : typed;
+}
 
 const definitionBody = (expression: string) => expression.slice(expression.indexOf("=") + 1);
 
@@ -70,7 +74,8 @@ function describeAnswer(line: SheetLine, quantity: Quantity, analysis: Expressio
   const shown = unit
     ? convertQuantity(quantity, unit, locale)
     : { value: quantity.siValue, unit: isDimensionless(quantity.dimension) ? "" : formatDimension(quantity.dimension, locale) };
-  const body = definedSymbolOf(line.expression) ? definitionBody(line.expression) : line.expression;
+  const isDefinition = definedSymbolOf(line.expression) !== null;
+  const body = isDefinition ? definitionBody(line.expression) : line.expression;
   const forms = resolveAnswerForms({ expression: body, numeric: shown.value, unit, locale, maxDigits });
   const offers: Notation[] = VALUE_FORMS.filter((form) => form !== "decimal" && forms[form]);
   // 表示単位が付いていると画面の数値と SI の値が違うので、2進などでは出さない。
@@ -82,8 +87,10 @@ function describeAnswer(line: SheetLine, quantity: Quantity, analysis: Expressio
   const decimalText = formatNumberForLocale(shown.value, locale, maxDigits);
   const { scientific, text: value } = resolveAnswerParts({ activeBase: base ?? 10, decimalText, form, forms, quantity, unit, unitLabel: "" });
   const withUnit = (text: string) => (shown.unit ? `${text} ${shown.unit}` : text);
-  // `5cm` に「= 5 cm」とは出さない。`1/3` を分数で読んだときは同じ字面でも出す（消えると切り替わったと分からない）。
-  const prefix = resolveAnswerPrefix("live", body, withUnit(value)) ?? resolveAnswerPrefix("live", body, withUnit(decimalText));
+  // `5` と `R = 5cm` には同じ答えをくり返さない。`100km/h` には出す（答えの単位を押さないと換算できない）。
+  // `1/3` を分数で読んだときも、同じ字面でも出す（消えると切り替わったと分からない）。
+  const mode = shown.unit && !isDefinition ? "confirmed" : "live";
+  const prefix = resolveAnswerPrefix(mode, body, withUnit(value)) ?? resolveAnswerPrefix("live", body, withUnit(decimalText));
   if (prefix === null) return { exponent: null, offers, prefix: "", quantity, text: "", timeBreakdown: null, unit, unitLabel: "", value: "" };
   return {
     exponent: scientific?.exponent ?? null,
@@ -108,7 +115,7 @@ export function evaluateSheet(lines: readonly SheetLine[], options: EvaluateOpti
     const analysis = analyzeExpression(line.expression, identifiers);
     if (!line.expression.trim()) return { line, identifiers, analysis, answer: null, error: null };
     try {
-      const { quantity, definition } = evaluateCalculatorInput(line.expression, constants);
+      const { quantity, definition } = evaluateCalculatorInput(line.expression, constants, { allowLineReferences: true });
       const define = (symbol: string, expression: string) => scope.set(symbol, { symbol, expression, quantity, createdAt: "" });
       define(lineReference(line.number), line.expression);
       if (definition) define(definition.symbol, definition.expression);

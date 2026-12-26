@@ -15,6 +15,15 @@ describe("拡張機能の複数行シート", () => {
     expect(answers(sheet("R = 1kΩ", "12V / R", "R = 2kΩ", "12V / R"))).toEqual(["", "= 12 mA", "", "= 6 mA"]);
   });
 
+  it("値だけの行にも、換算できるように単位付きの答えを出す", () => {
+    expect(answers(sheet("100km/h", "25°C", "5", "R = 5cm"))).toEqual(["= 100 km/h", "= 25 °C", "", ""]);
+    expect(answers([{ ...createLine(1, "90km/h"), unit: "m/s" }])).toEqual(["= 25 m/s"]);
+  });
+
+  it("定数の定義に上の行の答えを使える", () => {
+    expect(answers(sheet("1kΩ × 1mA", "E = #1 × 2", "E + 1V"))).toEqual(["= 1 V", "= 2 V", "= 3 V"]);
+  });
+
   it("下の行・自分自身・消えた行は参照できない", () => {
     const lines = sheet("#2 + 1", "#2", "5cm", "#3 × 2");
     expect(answers(lines).slice(0, 2)).toEqual([null, null]);
@@ -39,7 +48,7 @@ describe("拡張機能の複数行シート", () => {
 
   it("読み方の切り替えは全部の行に効き、その形で出せない行は小数のまま", () => {
     const read = (notation: Notation, ...expressions: string[]) => evaluateSheet(sheet(...expressions), { ...options, notation }).map(({ answer }) => answer && `${answer.prefix}${answer.text}`);
-    expect(read("exact", "1/3", "2 × π × 50", "√8", "5cm + 1mm", "5cm")).toEqual(["= 1/3", "= 100π", "= 2√2", "= 5.1 cm", ""]);
+    expect(read("exact", "1/3", "2 × π × 50", "√8", "5cm + 1mm", "5")).toEqual(["= 1/3", "= 100π", "= 2√2", "= 5.1 cm", ""]);
     expect(read("significant", "12V / 4.7kΩ", "1/3")).toEqual(["≈ 2.6 mA", "= 0.333333"]);
     expect(read("scientific", "3×10^8m/s × 2s")).toEqual(["= 6×10⁸ m"]);
     expect(evaluateSheet([{ ...createLine(1, "10^7/100Hz"), unit: "h" }], { ...options, notation: "scientific" })[0].answer).toMatchObject({ prefix: "", value: "≈ 2.78×10", exponent: 1 });
@@ -57,10 +66,16 @@ describe("拡張機能の複数行シート", () => {
 
 describe("打った文字の表記", () => {
   it("ohm と全角を直し、定数名には触らない", () => {
-    expect(normalizeTyped("R = 4.7kohm")).toBe("R = 4.7kΩ");
-    expect(normalizeTyped("1Mohm + 2 Ohm")).toBe("1MΩ + 2 Ω");
-    expect(normalizeTyped("５ｃｍ")).toBe("5cm");
-    expect(normalizeTyped("ohm1 + kohm")).toBe("ohm1 + kohm");
+    expect(normalizeTyped("R = 4.7kohm", "en-US")).toBe("R = 4.7kΩ");
+    expect(normalizeTyped("1Mohm + 2 Ohm", "en-US")).toBe("1MΩ + 2 Ω");
+    expect(normalizeTyped("５ｃｍ", "en-US")).toBe("5cm");
+    expect(normalizeTyped("ohm1 + kohm", "en-US")).toBe("ohm1 + kohm");
+  });
+
+  it("小数点が , の言語だけ、数字の間の , を . に直す", () => {
+    expect(normalizeTyped("2,5m × 1,25", "de-DE")).toBe("2.5m × 1.25");
+    expect(normalizeTyped("atan2(1,2)", "de-DE")).toBe("atan2(1,2)");
+    expect(normalizeTyped("1,234m", "en-US")).toBe("1,234m");
   });
 });
 
