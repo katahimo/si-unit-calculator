@@ -4,9 +4,9 @@ import { resolveDefaultMeasuringStandard, resolveDefaultUnitSystem } from "@/lib
 import { DEFAULT_RESULT_DIGITS, parseStoredResultDigits } from "@/lib/result-digits";
 import { setMeasuringStandard } from "@/lib/units";
 
-import { parseLines, type SheetLine } from "./sheet";
+import { NOTATIONS, parseLines, type Notation, type SheetLine } from "./sheet";
 
-export type Settings = { language: AppLanguage; digits: number; textSize: ExpressionTextSize };
+export type Settings = { language: AppLanguage; digits: number; notation: Notation; textSize: ExpressionTextSize };
 export type PanelState = { lines: SheetLine[]; settings: Settings };
 
 const browserLocale = new Intl.Locale(navigator.language);
@@ -28,6 +28,7 @@ function parseState(value: unknown): PanelState {
     settings: {
       language: isAppLanguage(settings.language) ? settings.language : defaultLanguage,
       digits: settings.digits === undefined ? DEFAULT_RESULT_DIGITS : parseStoredResultDigits(String(settings.digits)),
+      notation: NOTATIONS.find((notation) => notation === settings.notation) ?? "decimal",
       textSize: typeof settings.textSize === "string" ? parseStoredExpressionTextSize(settings.textSize) : DEFAULT_EXPRESSION_TEXT_SIZE,
     },
   };

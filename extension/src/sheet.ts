@@ -1,9 +1,11 @@
+import { resolveAnswerForms, resolveAnswerParts, VALUE_FORMS, type ValueForm } from "@/lib/answer-forms";
 import { resolveAnswerPrefix } from "@/lib/calculator-answer";
 import { definedSymbolOf } from "@/lib/calculation-tape";
 import { evaluateCalculatorInput } from "@/lib/calculator-input";
 import { resolveDisplayUnit } from "@/lib/display-unit";
 import { toHalfWidthAscii } from "@/lib/fullwidth-input";
 import { lineReference } from "@/lib/history-auto-constants";
+import { canRepresentInBase, type NumberBase } from "@/lib/number-base";
 import { formatTimeBreakdown } from "@/lib/time-breakdown";
 import { analyzeExpression, type ExpressionAnalysis } from "@/lib/unit-input";
 import { convertQuantity, formatDimension, formatNumberForLocale, isDimensionless, type Quantity, type SavedConstant, type UnitSystem } from "@/lib/units";
@@ -21,7 +23,26 @@ export type SheetLine = {
   unit: string;
 };
 
-export type LineAnswer = { quantity: Quantity; prefix: string; value: string; unit: string; unitLabel: string; /** 時間の答えを `27 h 46 m 40 s` のように分けた併記。 */ timeBreakdown: string | null };
+/** 答えの読み方。全部の行にまとめて効き、その形で出せない行は小数のまま。 */
+export const NOTATIONS = [...VALUE_FORMS, "BIN", "OCT", "HEX"] as const;
+export type Notation = (typeof NOTATIONS)[number];
+const BASES: Partial<Record<Notation, NumberBase>> = { BIN: 2, OCT: 8, HEX: 16 };
+
+export type LineAnswer = {
+  quantity: Quantity;
+  prefix: string;
+  value: string;
+  /** 科学表記の指数。value の `…×10` の右上に置く。 */
+  exponent: number | null;
+  unit: string;
+  unitLabel: string;
+  /** コピーする文字。 */
+  text: string;
+  /** 小数のほかに出せる読み方。 */
+  offers: Notation[];
+  /** 時間の答えを `27 h 46 m 40 s` のように分けた併記。 */
+  timeBreakdown: string | null;
+};
 
 export type EvaluatedLine = {
   line: SheetLine;
@@ -31,7 +52,7 @@ export type EvaluatedLine = {
   error: Error | null;
 };
 
-export type EvaluateOptions = { locale: string; maxDigits: number; system: UnitSystem };
+export type EvaluateOptions = { locale: string; maxDigits: number; notation: Notation; system: UnitSystem };
 
 export const createLine = (number: number, expression = ""): SheetLine => ({ id: crypto.randomUUID(), number, expression, unit: "" });
 
@@ -43,16 +64,38 @@ export const normalizeTyped = (text: string) =>
 
 const definitionBody = (expression: string) => expression.slice(expression.indexOf("=") + 1);
 
-function describeAnswer(line: SheetLine, quantity: Quantity, analysis: ExpressionAnalysis, { locale, maxDigits, system }: EvaluateOptions): LineAnswer {
+function describeAnswer(line: SheetLine, quantity: Quantity, analysis: ExpressionAnalysis, { locale, maxDigits, notation, system }: EvaluateOptions): LineAnswer {
   const expressionUnits = analysis.segments.filter((segment) => segment.kind === "unit").map((segment) => segment.text);
   const { unit } = resolveDisplayUnit({ quantity, requestedUnit: line.unit, expressionUnits, system, isAdvancedMode: true });
   const shown = unit
     ? convertQuantity(quantity, unit, locale)
     : { value: quantity.siValue, unit: isDimensionless(quantity.dimension) ? "" : formatDimension(quantity.dimension, locale) };
-  const value = formatNumberForLocale(shown.value, locale, maxDigits);
   const body = definedSymbolOf(line.expression) ? definitionBody(line.expression) : line.expression;
-  const prefix = resolveAnswerPrefix("live", body, shown.unit ? `${value} ${shown.unit}` : value);
-  return { quantity, prefix: prefix ?? "", value: prefix === null ? "" : value, unit, unitLabel: prefix === null ? "" : shown.unit, timeBreakdown: prefix === null ? null : formatTimeBreakdown({ value: shown.value, unit }) };
+  const forms = resolveAnswerForms({ expression: body, numeric: shown.value, unit, locale });
+  const offers: Notation[] = VALUE_FORMS.filter((form) => form !== "decimal" && forms[form]);
+  // 表示単位が付いていると画面の数値と SI の値が違うので、2進などでは出さない。
+  if (!unit && canRepresentInBase(quantity)) offers.push("BIN", "OCT", "HEX");
+
+  const used = offers.includes(notation) ? notation : "decimal";
+  const base = BASES[used];
+  const form = base ? "decimal" : (used as ValueForm);
+  const decimalText = formatNumberForLocale(shown.value, locale, maxDigits);
+  const { scientific, text: value } = resolveAnswerParts({ activeBase: base ?? 10, decimalText, form, forms, quantity, unit, unitLabel: "" });
+  const withUnit = (text: string) => (shown.unit ? `${text} ${shown.unit}` : text);
+  // `5cm` に「= 5 cm」とは出さない。`1/3` を分数で読んだときは同じ字面でも出す（消えると切り替わったと分からない）。
+  const prefix = resolveAnswerPrefix("live", body, withUnit(value)) ?? resolveAnswerPrefix("live", body, withUnit(decimalText));
+  if (prefix === null) return { exponent: null, offers, prefix: "", quantity, text: "", timeBreakdown: null, unit, unitLabel: "", value: "" };
+  return {
+    exponent: scientific?.exponent ?? null,
+    offers,
+    prefix,
+    quantity,
+    text: withUnit(value),
+    timeBreakdown: used === "decimal" || used === "significant" ? formatTimeBreakdown({ value: shown.value, unit }) : null,
+    unit,
+    unitLabel: shown.unit,
+    value: scientific ? `${scientific.mantissa}×10` : value,
+  };
 }
 
 /** 上から順に計算する。各行から見えるのは、それより上の行の答えと、すぐ上で定義された定数。 */

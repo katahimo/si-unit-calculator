@@ -12,6 +12,8 @@ p { margin: 0 0 12px; }
 
 .panel { display: flex; flex-direction: column; height: 100%; }
 header { align-items: center; display: flex; gap: 12px; padding: 10px 12px; }
+.notation { flex: 1; min-width: 0; }
+.notation select { max-width: 100%; min-height: 28px; }
 .text-button { border-radius: 6px; color: var(--primary); padding: 2px 6px; }
 .text-button:hover { background: var(--primarySurface); }
 .danger { color: var(--error); }
@@ -47,6 +49,7 @@ ol { list-style: none; margin: 0; padding: 0; }
 .breakdown { font-size: 0.8em; line-height: 1.5; text-align: right; }
 .answer .value { overflow-wrap: anywhere; text-align: right; }
 .line.active .value { color: var(--foreground); }
+.answer sup { font-size: 0.65em; line-height: 0; }
 .answer .unit { border-radius: 4px; }
 .answer .unit:hover { background: var(--primarySurface); }
 .answer .unit[aria-expanded="true"] { background: var(--primaryFill); color: var(--onPrimary); }

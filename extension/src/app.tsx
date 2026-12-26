@@ -9,7 +9,7 @@ import { COPY } from "./copy";
 import { LineRow, type Caret } from "./line-row";
 import { onStateChangedElsewhere, saveState, unitSystem, type PanelState } from "./settings";
 import { SettingsView } from "./settings-view";
-import { createLine, evaluateSheet, nextNumber, normalizeTyped, type SheetLine } from "./sheet";
+import { createLine, evaluateSheet, nextNumber, normalizeTyped, NOTATIONS, type SheetLine } from "./sheet";
 import { AnswerUnits, ExpressionUnits } from "./unit-chips";
 
 const EXAMPLE = ["R = 4.7kΩ", "12V / R", "#2 × 10kΩ"];
@@ -34,7 +34,7 @@ export function App({ initial }: { initial: PanelState }) {
 
   const copy = COPY[settings.language];
   const { locale } = LANGUAGE_META[settings.language];
-  const evaluated = useMemo(() => evaluateSheet(lines, { locale, maxDigits: settings.digits, system: unitSystem }), [lines, locale, settings.digits]);
+  const evaluated = useMemo(() => evaluateSheet(lines, { locale, maxDigits: settings.digits, notation: settings.notation, system: unitSystem }), [lines, locale, settings.digits, settings.notation]);
   const activeIndex = Math.max(0, lines.findIndex((line) => line.id === activeId));
   const active = lines[activeIndex];
 
@@ -183,6 +183,13 @@ export function App({ initial }: { initial: PanelState }) {
     focusLine(example[example.length - 1].id);
   };
 
+  // どの行にも効かない読み方は選べなくする（選んでも何も変わらない）。
+  const offered = new Set(evaluated.flatMap(({ answer }) => answer?.offers ?? []));
+  const selectNotation = (value: string) => {
+    const notation = NOTATIONS.find((id) => id === value);
+    if (notation) commit({ settings: { ...settings, notation } });
+  };
+
   const isEmpty = lines.every((line) => !line.expression.trim());
   const metrics = CALCULATOR_TEXT_METRICS[settings.textSize];
 
@@ -197,7 +204,13 @@ export function App({ initial }: { initial: PanelState }) {
         </header>
       ) : (
         <header>
-          <h1>{isSettingsOpen ? copy.settings : "UnitCalc"}</h1>
+          {isSettingsOpen ? <h1>{copy.settings}</h1> : (
+            <div className="notation">
+              <select aria-label={copy.notation} onChange={(event) => selectNotation(event.target.value)} title={copy.notation} value={settings.notation}>
+                {NOTATIONS.map((id) => <option disabled={id !== "decimal" && id !== settings.notation && !offered.has(id)} key={id} value={id}>{copy.notations[id]}</option>)}
+              </select>
+            </div>
+          )}
           {isSettingsOpen || isEmpty ? null : <button className="text-button" onClick={() => setNotice({ kind: "confirmClear" })} type="button">{copy.clearAll}</button>}
           <button className="text-button" onClick={() => { pendingFocus.current = isSettingsOpen ? { id: active.id, caret: Infinity } : null; setNotice(null); setSettingsOpen(!isSettingsOpen); }} type="button">
             {isSettingsOpen ? copy.back : copy.settings}

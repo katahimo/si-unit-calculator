@@ -84,7 +84,7 @@ export function LineRow({ canInsertReference, children, copy, evaluated, fieldRe
         {answer?.value ? (
           <span className="answer">
             <span className="result">
-              <button className="value" onClick={() => onCopy(answer.unitLabel ? `${answer.value} ${answer.unitLabel}` : answer.value)} onMouseDown={keepFocus} title={copy.copyAnswer} type="button">{answer.prefix}{answer.value}</button>
+              <button className="value" onClick={() => onCopy(answer.text)} onMouseDown={keepFocus} title={copy.copyAnswer} type="button">{answer.prefix}{answer.value}{answer.exponent === null ? null : <sup>{String(answer.exponent).replace("-", "−")}</sup>}</button>
               {answer.unitLabel ? (
                 <button aria-expanded={isUnitMenuOpen} className="unit" onClick={onToggleUnitMenu} onMouseDown={keepFocus} title={copy.changeUnit} type="button">{answer.unitLabel}</button>
               ) : null}
