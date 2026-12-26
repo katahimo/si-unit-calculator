@@ -149,10 +149,10 @@ function resolveTapeAnswer(entry: SavedCalculation, locale: string, resultDigits
   try {
     if (!targetUnit) throw new Error("SI");
     const converted = convertQuantity(quantity, targetUnit, locale);
-    answer = { decimalText: `${formatNumberForLocale(converted.value, locale, resultDigits)} ${converted.unit}`, forms: resolveAnswerForms({ expression: entry.expression, numeric: converted.value, unit: targetUnit, locale }), unit: targetUnit, unitLabel: converted.unit };
+    answer = { decimalText: `${formatNumberForLocale(converted.value, locale, resultDigits)} ${converted.unit}`, forms: resolveAnswerForms({ expression: entry.expression, numeric: converted.value, unit: targetUnit, locale, maxDigits: resultDigits }), unit: targetUnit, unitLabel: converted.unit };
   } catch {
     // 表示単位が無い・もう使えない（消した自作単位など）行は SI 表記で出す。
-    answer = { decimalText: formatQuantity(quantity, undefined, locale, resultDigits), forms: resolveAnswerForms({ expression: entry.expression, numeric: quantity.siValue, unit: "", locale }), unit: "", unitLabel: isDimensionless(quantity.dimension) ? "" : formatDimension(quantity.dimension, locale) };
+    answer = { decimalText: formatQuantity(quantity, undefined, locale, resultDigits), forms: resolveAnswerForms({ expression: entry.expression, numeric: quantity.siValue, unit: "", locale, maxDigits: resultDigits }), unit: "", unitLabel: isDimensionless(quantity.dimension) ? "" : formatDimension(quantity.dimension, locale) };
   }
   tapeAnswerCache.set(entry, { key, answer });
   return answer;
@@ -969,9 +969,9 @@ export default function CalculatorScreen() {
   // 小数以外の読み方（有効数字・分数・科学表記）。過去の行と同じ関数で決める。
   const answerForms = useMemo(
     () => (display && baseInputMode === null
-      ? resolveAnswerForms({ expression, numeric: display.numeric, unit: display.isFallback ? "" : displayUnit, locale })
+      ? resolveAnswerForms({ expression, numeric: display.numeric, unit: display.isFallback ? "" : displayUnit, locale, maxDigits: resultDigits })
       : NO_ANSWER_FORMS),
-    [baseInputMode, display, displayUnit, expression, locale],
+    [baseInputMode, display, displayUnit, expression, locale, resultDigits],
   );
 
   // 並べる行。編集中の行がもう計算できていれば、参照している後ろの行も打っている間から計算し直して見せる

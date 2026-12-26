@@ -6,7 +6,7 @@ import { evaluateExpression } from "../lib/units";
 
 const shown = (expression: string, form: ValueForm, activeBase: NumberBase = 10) => {
   const quantity = evaluateExpression(expression, []);
-  const forms = resolveAnswerForms({ expression, numeric: quantity.siValue, unit: "", locale: "en-US" });
+  const forms = resolveAnswerForms({ expression, numeric: quantity.siValue, unit: "", locale: "en-US", maxDigits: 6 });
   return resolveAnswerParts({ activeBase, decimalText: "decimal", form, forms, quantity, unit: "", unitLabel: "" });
 };
 

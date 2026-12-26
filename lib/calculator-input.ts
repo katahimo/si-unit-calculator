@@ -25,14 +25,15 @@ export type CalculatorEvaluation = {
  * 同じ関数を呼べる（2箇所に評価規則を持つと、リアルタイム表示だけ定数定義を計算できない
  * といった食い違いが出る）。評価できない入力は例外を投げる。
  */
-export function evaluateCalculatorInput(input: string, constants: SavedConstant[]): CalculatorEvaluation {
+export function evaluateCalculatorInput(input: string, constants: SavedConstant[], { allowLineReferences = false } = {}): CalculatorEvaluation {
   const trimmed = input.trim();
   if (!CONSTANT_ASSIGNMENT_PATTERN.test(trimmed)) {
     return { quantity: evaluateExpression(trimmed, constants), definition: null };
   }
   // 定数はライブラリに残り、行が消えても使われるので、行の参照（`#1`）と自分自身は定義に使わせない。
+  // 毎回上から計算し直す Chrome 拡張だけは、行の参照を許す。
   const name = CONSTANT_ASSIGNMENT_PATTERN.exec(trimmed)?.[1];
-  const usable = constants.filter((item) => !item.symbol.startsWith("#") && item.symbol !== name);
+  const usable = constants.filter((item) => (allowLineReferences || !item.symbol.startsWith("#")) && item.symbol !== name);
   const { symbol, expression, quantity } = parseConstantDefinition(trimmed, usable);
   // 単位記号をグローバル定数の名前にさせない。識別子の解決は単位より先なので、`W = 3cm` を
   // 許すと裸の `W` は 3cm・数値の直後の `W`（`5W`）はワットになり、**エラーにならないまま同じ
