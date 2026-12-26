@@ -14,6 +14,7 @@
     "android": "node scripts/bws-env.mjs --project 057e4569-466e-4ff5-9d06-a1b7f02f57c6 --prefix UNITCALC__ --token-env BWS_TOKEN_APPS -- expo run:android",
     "ios": "node scripts/bws-env.mjs --project 057e4569-466e-4ff5-9d06-a1b7f02f57c6 --prefix UNITCALC__ --token-env BWS_TOKEN_APPS -- expo run:ios",
     "extension:build": "node extension/build.mjs",
+    "extension:images": "node extension/store/generate-images.mjs",
     "extension:zip": "node extension/build.mjs --zip",
     "qr": "node scripts/generate_qr.mjs",
     "katex:generate": "node scripts/generate-katex-assets.mjs",

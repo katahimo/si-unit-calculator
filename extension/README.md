@@ -13,6 +13,7 @@
 
 1. `extension/public/manifest.json` の `version` を上げる（アプリの版とは独立）。
 2. `pnpm extension:zip` を実行し、できた `extension/unitcalc-extension-<version>.zip` を Chrome ウェブストアのデベロッパー ダッシュボードへ上げる。
+3. 掲載文と画像を `extension/store/listing.md` の表のとおりに入れる。画面を変えたときは、先に `pnpm extension:images` で画像を作り直す。
 
 審査フォームに書く内容:
 
