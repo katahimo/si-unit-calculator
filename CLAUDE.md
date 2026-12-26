@@ -525,6 +525,10 @@ Expo/React Native製の単位計算アプリ。Google Play（Android）のクロ
   - **`purchasePackage()` が成功しても `pro` entitlement が付いてくるとは限らない**（dashboardで商品をentitlementに紐付け忘れている等。サブスク→買い切りの移行中はまさにこの状態になりうる）。`hasProEntitlement` を確認できたときだけ「ご購入ありがとうございます」を出し、そうでなければ復元とサポートへ導く（`purchaseNotApplied`）。支払ったのにProが有効にならないユーザーに成功メッセージを出すのが最悪の体験なので、`setIsPro` と成功メッセージを別々に判断しないこと。
   - 購入メッセージは**Proが有効になった時点で矛盾するものを落とす**（`lib/purchase-message.ts` の `resolvePurchaseMessageKey`）。`purchaseNotApplied` / `noRestorablePurchase` は「Proが無い」と主張する文言なので、あとからリスナー経由でProが有効になると「Pro利用中」カードと並んで表示されてしまう（表示側はメッセージを `isPro` に関係なく出す）。リスナーでstateを消しに行くのではなくレンダー時に落とすのは、Proが有効になる経路が購入・復元・リスナーの3つあるため。
 
+- `extension/` — **Chrome 拡張（サイドパネル。2026-12-26）**。複数行エディタだけを載せ、計算と単位候補は `lib/`・`hooks/use-unit-rail.ts` をそのまま使う。手順とアプリとの違いは `extension/README.md`。
+  - **`lib/` の計算まわりと `use-unit-rail.ts` に React Native・Expo の import を足さないこと。** 拡張のビルド（esbuild）が落ちる。足したら `pnpm extension:build` で確かめる。
+  - 式のトークンの種別（`number`・`unit` など）がそのまま CSS のクラス名になる。ほかの要素に同じ名前を使わない（行番号を `number` にして、数値の見た目が崩れた）。
+
 ## 既知の注意点・誤検知
 
 > 以下は **2026-08-31時点、mainのコミット `b9bb79e`（PR #5マージ直前）** で確認した内容。時間が経つほど古くなるので、鵜呑みにせず**都度`pnpm lint`/`pnpm test`を実際に実行して現状を確認すること**。ここに書かれた件数・原因はあくまで「この時点ではこうだった」という参考情報であり、新しい失敗を無条件にこれらのせいだと決めつけない。

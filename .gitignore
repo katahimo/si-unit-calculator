@@ -99,3 +99,6 @@ Thumbs.db
 play-service-account*.json
 *-play-service-account.json
 google-play-key*.json
+
+# Chrome 拡張の提出用 zip（extension/dist は上の dist/ で除外済み）
+extension/*.zip

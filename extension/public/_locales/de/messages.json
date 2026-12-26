@@ -1,0 +1,8 @@
+{
+  "name": {
+    "message": "UnitCalc - Einheitenrechner"
+  },
+  "description": {
+    "message": "Mehrzeiliger Rechner, der mit Einheiten rechnet. Zeilen als #1 weiterverwenden – alles darunter wird neu berechnet."
+  }
+}

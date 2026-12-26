@@ -1,0 +1,8 @@
+{
+  "name": {
+    "message": "UnitCalc - Calculadora con unidades"
+  },
+  "description": {
+    "message": "Calculadora de varias líneas que conserva las unidades. Usa una línea como #1 y las de abajo se recalculan."
+  }
+}

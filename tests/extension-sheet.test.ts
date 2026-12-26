@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+
+import { createLine, evaluateSheet, normalizeTyped, parseLines, type SheetLine } from "../extension/src/sheet";
+
+const options = { locale: "en-US", maxDigits: 6, system: "metric" } as const;
+const sheet = (...expressions: string[]) => expressions.map((expression, index) => createLine(index + 1, expression));
+const answers = (lines: SheetLine[]) => evaluateSheet(lines, options).map(({ answer }) => answer && `${answer.prefix}${answer.value} ${answer.unitLabel}`.trim());
+
+describe("拡張機能の複数行シート", () => {
+  it("上の行の答えと定数を使い、単位を自動で選ぶ", () => {
+    expect(answers(sheet("R = 4.7kΩ", "12V / R", "#2 × 10kΩ"))).toEqual(["", "= 2.55319 mA", "= 25.5319 V"]);
+  });
+
+  it("定数を定義し直した行より上は、元の値のまま", () => {
+    expect(answers(sheet("R = 1kΩ", "12V / R", "R = 2kΩ", "12V / R"))).toEqual(["", "= 12 mA", "", "= 6 mA"]);
+  });
+
+  it("下の行・自分自身・消えた行は参照できない", () => {
+    const lines = sheet("#2 + 1", "#2", "5cm", "#3 × 2");
+    expect(answers(lines).slice(0, 2)).toEqual([null, null]);
+    expect(answers(lines.filter((line) => line.number !== 3)).at(-1)).toBeNull();
+  });
+
+  it("定義が計算できなくなったら、さらに上の古い値を使わない", () => {
+    expect(answers(sheet("R = 1kΩ", "R = 1kΩ + 1m", "12V / R"))).toEqual(["", null, null]);
+  });
+
+  it("次元の合わない足し算は理由を返し、無関係な行には影響しない", () => {
+    const [failed, next] = evaluateSheet(sheet("3m + 2kg", "1kΩ × 1mA"), options);
+    expect(failed.error).toMatchObject({ code: "dimensionMismatchAddSubtract" });
+    expect(next.answer).toMatchObject({ value: "1", unitLabel: "V" });
+  });
+
+  it("選んだ表示単位を使い、次元が合わなくなったら自動に戻す", () => {
+    expect(answers([{ ...createLine(1, "12V / 4.7kΩ"), unit: "µA" }])).toEqual(["= 2553.19 µA"]);
+    expect(answers([{ ...createLine(1, "1kΩ × 1mA"), unit: "µA" }])).toEqual(["= 1 V"]);
+  });
+});
+
+describe("打った文字の表記", () => {
+  it("ohm と全角を直し、定数名には触らない", () => {
+    expect(normalizeTyped("R = 4.7kohm")).toBe("R = 4.7kΩ");
+    expect(normalizeTyped("1Mohm + 2 Ohm")).toBe("1MΩ + 2 Ω");
+    expect(normalizeTyped("５ｃｍ")).toBe("5cm");
+    expect(normalizeTyped("ohm1 + kohm")).toBe("ohm1 + kohm");
+  });
+});
+
+describe("保存データの読み戻し", () => {
+  it("往復しても変わらない", () => {
+    const lines = [{ ...createLine(2, "5cm"), unit: "mm" }, createLine(5, "#2 × 2")];
+    expect(parseLines(JSON.parse(JSON.stringify(lines)))).toEqual(lines);
+  });
+
+  it("壊れた行を捨て、番号は上から増える形に直す", () => {
+    expect(parseLines([null, { expression: 1 }, { expression: "1", number: 3 }, { expression: "2", number: 3 }]).map(({ expression, number }) => [expression, number])).toEqual([["1", 3], ["2", 4]]);
+  });
+
+  it("何も無ければ空の1行", () => {
+    expect(parseLines(undefined)).toMatchObject([{ number: 1, expression: "", unit: "" }]);
+  });
+});

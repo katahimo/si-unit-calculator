@@ -1,0 +1,8 @@
+{
+  "name": {
+    "message": "UnitCalc - Unit Calculator"
+  },
+  "description": {
+    "message": "A multi-line calculator that keeps your units. Reuse any line as #1 and every line below updates."
+  }
+}
