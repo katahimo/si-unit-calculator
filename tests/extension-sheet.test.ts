@@ -31,6 +31,12 @@ describe("拡張機能の複数行シート", () => {
     expect(next.answer).toMatchObject({ value: "1", unitLabel: "V" });
   });
 
+  it("時間の答えだけ、h・m・s に分けた併記を付ける", () => {
+    const breakdowns = (lines: SheetLine[]) => evaluateSheet(lines, options).map(({ answer }) => answer?.timeBreakdown);
+    expect(breakdowns([{ ...createLine(1, "10^7/100Hz"), unit: "h" }])).toEqual(["27 h 46 m 40 s"]);
+    expect(breakdowns(sheet("1h + 30min", "10^7/100Hz", "2 × 1h", "5cm + 1mm"))).toEqual(["1 h 30 m", null, null, null]);
+  });
+
   it("選んだ表示単位を使い、次元が合わなくなったら自動に戻す", () => {
     expect(answers([{ ...createLine(1, "12V / 4.7kΩ"), unit: "µA" }])).toEqual(["= 2553.19 µA"]);
     expect(answers([{ ...createLine(1, "1kΩ × 1mA"), unit: "µA" }])).toEqual(["= 1 V"]);

@@ -4,6 +4,7 @@ import { evaluateCalculatorInput } from "@/lib/calculator-input";
 import { resolveDisplayUnit } from "@/lib/display-unit";
 import { toHalfWidthAscii } from "@/lib/fullwidth-input";
 import { lineReference } from "@/lib/history-auto-constants";
+import { formatTimeBreakdown } from "@/lib/time-breakdown";
 import { analyzeExpression, type ExpressionAnalysis } from "@/lib/unit-input";
 import { convertQuantity, formatDimension, formatNumberForLocale, isDimensionless, type Quantity, type SavedConstant, type UnitSystem } from "@/lib/units";
 
@@ -20,7 +21,7 @@ export type SheetLine = {
   unit: string;
 };
 
-export type LineAnswer = { quantity: Quantity; prefix: string; value: string; unit: string; unitLabel: string };
+export type LineAnswer = { quantity: Quantity; prefix: string; value: string; unit: string; unitLabel: string; /** 時間の答えを `27 h 46 m 40 s` のように分けた併記。 */ timeBreakdown: string | null };
 
 export type EvaluatedLine = {
   line: SheetLine;
@@ -51,7 +52,7 @@ function describeAnswer(line: SheetLine, quantity: Quantity, analysis: Expressio
   const value = formatNumberForLocale(shown.value, locale, maxDigits);
   const body = definedSymbolOf(line.expression) ? definitionBody(line.expression) : line.expression;
   const prefix = resolveAnswerPrefix("live", body, shown.unit ? `${value} ${shown.unit}` : value);
-  return { quantity, prefix: prefix ?? "", value: prefix === null ? "" : value, unit, unitLabel: prefix === null ? "" : shown.unit };
+  return { quantity, prefix: prefix ?? "", value: prefix === null ? "" : value, unit, unitLabel: prefix === null ? "" : shown.unit, timeBreakdown: prefix === null ? null : formatTimeBreakdown({ value: shown.value, unit }) };
 }
 
 /** 上から順に計算する。各行から見えるのは、それより上の行の答えと、すぐ上で定義された定数。 */

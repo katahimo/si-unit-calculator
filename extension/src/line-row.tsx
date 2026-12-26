@@ -24,7 +24,7 @@ export function LineRow({ canInsertReference, children, copy, evaluated, fieldRe
   language: AppLanguage;
   onChange: (text: string, caret: Caret, isComposing: boolean) => void;
   onComposing: (isComposing: boolean) => void;
-  onCopy: () => void;
+  onCopy: (text: string) => void;
   onDelete: () => void;
   onInsertReference: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
@@ -83,9 +83,14 @@ export function LineRow({ canInsertReference, children, copy, evaluated, fieldRe
         </div>
         {answer?.value ? (
           <span className="answer">
-            <button className="value" onClick={onCopy} onMouseDown={keepFocus} title={copy.copyAnswer} type="button">{answer.prefix}{answer.value}</button>
-            {answer.unitLabel ? (
-              <button aria-expanded={isUnitMenuOpen} className="unit" onClick={onToggleUnitMenu} onMouseDown={keepFocus} title={copy.changeUnit} type="button">{answer.unitLabel}</button>
+            <span className="result">
+              <button className="value" onClick={() => onCopy(answer.unitLabel ? `${answer.value} ${answer.unitLabel}` : answer.value)} onMouseDown={keepFocus} title={copy.copyAnswer} type="button">{answer.prefix}{answer.value}</button>
+              {answer.unitLabel ? (
+                <button aria-expanded={isUnitMenuOpen} className="unit" onClick={onToggleUnitMenu} onMouseDown={keepFocus} title={copy.changeUnit} type="button">{answer.unitLabel}</button>
+              ) : null}
+            </span>
+            {answer.timeBreakdown ? (
+              <button className="breakdown" onClick={() => onCopy(answer.timeBreakdown ?? "")} onMouseDown={keepFocus} title={copy.copyAnswer} type="button">{answer.timeBreakdown}</button>
             ) : null}
           </span>
         ) : null}

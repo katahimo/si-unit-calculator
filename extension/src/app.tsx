@@ -9,7 +9,7 @@ import { COPY } from "./copy";
 import { LineRow, type Caret } from "./line-row";
 import { onStateChangedElsewhere, saveState, unitSystem, type PanelState } from "./settings";
 import { SettingsView } from "./settings-view";
-import { createLine, evaluateSheet, nextNumber, normalizeTyped, type LineAnswer, type SheetLine } from "./sheet";
+import { createLine, evaluateSheet, nextNumber, normalizeTyped, type SheetLine } from "./sheet";
 import { AnswerUnits, ExpressionUnits } from "./unit-chips";
 
 const EXAMPLE = ["R = 4.7kΩ", "12V / R", "#2 × 10kΩ"];
@@ -166,8 +166,8 @@ export function App({ initial }: { initial: PanelState }) {
     focusLine(next[next.length - 1].id);
   };
 
-  const copyAnswer = async ({ unitLabel, value }: LineAnswer) => {
-    await navigator.clipboard.writeText(unitLabel ? `${value} ${unitLabel}` : value);
+  const copyAnswer = async (text: string) => {
+    await navigator.clipboard.writeText(text);
     setNotice({ kind: "message", text: copy.copied });
   };
 
@@ -226,7 +226,7 @@ export function App({ initial }: { initial: PanelState }) {
                   language={settings.language}
                   onChange={(text, nextCaret, composing) => changeExpression(line.id, text, nextCaret, composing)}
                   onComposing={setComposing}
-                  onCopy={() => { if (answer) void copyAnswer(answer); }}
+                  onCopy={(text) => void copyAnswer(text)}
                   onDelete={() => deleteLine(index, line.expression.trim() ? { kind: "message", text: copy.lineDeleted(reference), undo: lines } : null)}
                   onInsertReference={() => insertText(active.id, reference)}
                   onKeyDown={(event) => handleKeyDown(event, index)}
