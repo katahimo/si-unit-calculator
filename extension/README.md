@@ -15,12 +15,16 @@
 2. `pnpm extension:zip` を実行し、できた `extension/unitcalc-extension-<version>.zip` を Chrome ウェブストアのデベロッパー ダッシュボードへ上げる。
 3. 掲載文と画像を `extension/store/listing.md` の表のとおりに入れる。画面を変えたときは、先に `pnpm extension:images` で画像を作り直す。
 
-審査フォームに書く内容:
+「プライバシーへの取り組み」タブに書く内容:
 
-- 単一の用途: 単位付きの計算を複数行で行う。
-- `storage`: 計算と設定をブラウザの中に保存する。
-- `sidePanel`: 計算画面をサイドパネルに出す。
-- リモートコード・データの収集: どちらも無し。
+| 欄 | 内容 |
+|---|---|
+| 単一用途 | A multi-line calculator in Chrome's side panel that evaluates expressions with physical units. |
+| `storage` が必要な理由 | Saves the user's expressions and settings on the device, so they are still there when the panel is reopened. |
+| `sidePanel` が必要な理由 | Shows the calculator in Chrome's side panel, which is the extension's only user interface. |
+| リモートコード | 使用していない |
+| データの使用 | 収集するデータの種類は1つも選ばない。その下の誓約には全部チェックを入れる |
+| プライバシー ポリシーの URL | https://unitcalc.katahimo.com/extension-privacy.html （`public/extension-privacy.html`。保存する項目を変えたら直す） |
 
 ## アプリとの違い
 
