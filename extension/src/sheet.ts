@@ -94,7 +94,8 @@ function describeAnswer(line: SheetLine, quantity: Quantity, analysis: Expressio
     timeBreakdown: used === "decimal" || used === "significant" ? formatTimeBreakdown({ value: shown.value, unit }) : null,
     unit,
     unitLabel: shown.unit,
-    value: scientific ? `${scientific.mantissa}×10` : value,
+    // 丸めた印（≈）は文字列の方にだけ付いている。
+    value: scientific ? `${value.startsWith("≈") ? "≈ " : ""}${scientific.mantissa}×10` : value,
   };
 }
 

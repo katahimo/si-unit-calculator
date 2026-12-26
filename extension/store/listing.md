@@ -35,7 +35,7 @@ UNIT MISTAKES, EXPLAINED
 Type 3m + 2kg and the reason appears under the line: "Cannot add or subtract Length (m) and Mass (kg)."
 
 FRACTIONS, SIGNIFICANT FIGURES, 10ⁿ
-Read every answer another way from the menu at the top: √8 as 2√2, 12V ÷ 4.7kΩ as ≈ 2.6 mA in significant figures, or whole numbers in binary, octal and hexadecimal. Times are also split, such as 27 h 46 m 40 s.
+Read every answer another way with the buttons at the top: √8 as 2√2, 12V ÷ 4.7kΩ as ≈ 2.6 mA in significant figures, or whole numbers in binary, octal and hexadecimal. Times are also split, such as 27 h 46 m 40 s.
 
 MADE FOR THE KEYBOARD
 • Enter starts the next line, and the up and down arrows move between lines
@@ -71,7 +71,7 @@ R = 4.7kΩ のように名前を付けると、下の行で R と書くだけで
 3m + 2kg と打つと、式の下に「長さ (m) と 質量 (kg) は足し引きできません」と出ます。
 
 ■ 分数・有効数字・10ⁿ
-上の欄で、答えの読み方をまとめて切り替えられます。√8 は 2√2、12V ÷ 4.7kΩ は有効数字で ≈ 2.6 mA、整数は2進・8進・16進でも読めます。時間は 27 h 46 m 40 s のようにも表示します。
+上のボタンで、答えの読み方をまとめて切り替えられます。√8 は 2√2、12V ÷ 4.7kΩ は有効数字で ≈ 2.6 mA、整数は2進・8進・16進でも読めます。時間は 27 h 46 m 40 s のようにも表示します。
 
 ■ キーボードで速く打てる
 ・Enter で次の行へ、↑ と ↓ で行を移動
@@ -107,7 +107,7 @@ ERRORES EXPLICADOS
 Escribe 3m + 2kg y verás el motivo debajo: «No se puede sumar ni restar Longitud (m) y Masa (kg)».
 
 FRACCIONES, CIFRAS SIGNIFICATIVAS, 10ⁿ
-En el menú de arriba eliges cómo leer los resultados: √8 como 2√2, 12V ÷ 4.7kΩ como ≈ 2,6 mA con cifras significativas, y los enteros en binario, octal o hexadecimal. Los tiempos también se desglosan: 27 h 46 m 40 s.
+Con los botones de arriba eliges cómo leer los resultados: √8 como 2√2, 12V ÷ 4.7kΩ como ≈ 2,6 mA con cifras significativas, y los enteros en binario, octal o hexadecimal. Los tiempos también se desglosan: 27 h 46 m 40 s.
 
 PENSADA PARA EL TECLADO
 • Intro pasa a la línea siguiente, y las flechas arriba y abajo cambian de línea
@@ -143,7 +143,7 @@ ERROS EXPLICADOS
 Digite 3m + 2kg e o motivo aparece embaixo: "Não é possível somar nem subtrair Comprimento (m) e Massa (kg)."
 
 FRAÇÕES, ALGARISMOS SIGNIFICATIVOS, 10ⁿ
-No menu de cima você escolhe como ler os resultados: √8 como 2√2, 12V ÷ 4.7kΩ como ≈ 2,6 mA com algarismos significativos, e os inteiros em binário, octal ou hexadecimal. Os tempos também são separados: 27 h 46 m 40 s.
+Com os botões de cima você escolhe como ler os resultados: √8 como 2√2, 12V ÷ 4.7kΩ como ≈ 2,6 mA com algarismos significativos, e os inteiros em binário, octal ou hexadecimal. Os tempos também são separados: 27 h 46 m 40 s.
 
 FEITA PARA O TECLADO
 • Enter vai para a próxima linha, e as setas para cima e para baixo mudam de linha
@@ -179,7 +179,7 @@ EINHEITENFEHLER, GLEICH ERKLÄRT
 Bei 3m + 2kg steht der Grund direkt unter der Zeile: „Länge (m) und Masse (kg) können nicht addiert oder subtrahiert werden.“
 
 BRÜCHE, SIGNIFIKANTE STELLEN, 10ⁿ
-Oben wählst du, wie du die Ergebnisse liest: √8 als 2√2, 12V ÷ 4.7kΩ mit signifikanten Stellen als ≈ 2,6 mA, ganze Zahlen binär, oktal oder hexadezimal. Zeiten werden zusätzlich aufgeteilt, etwa 27 h 46 m 40 s.
+Mit den Tasten oben wählst du, wie du die Ergebnisse liest: √8 als 2√2, 12V ÷ 4.7kΩ mit signifikanten Stellen als ≈ 2,6 mA, ganze Zahlen binär, oktal oder hexadezimal. Zeiten werden zusätzlich aufgeteilt, etwa 27 h 46 m 40 s.
 
 FÜR DIE TASTATUR GEMACHT
 • Enter beginnt die nächste Zeile, die Pfeiltasten nach oben und unten wechseln die Zeile
@@ -215,7 +215,7 @@ LES ERREURS SONT EXPLIQUÉES
 Tapez 3m + 2kg et la raison s'affiche juste en dessous : « Impossible d'additionner ou de soustraire Longueur (m) et Masse (kg). »
 
 FRACTIONS, CHIFFRES SIGNIFICATIFS, 10ⁿ
-Le menu du haut change la lecture des résultats : √8 devient 2√2, 12V ÷ 4.7kΩ devient ≈ 2,6 mA en chiffres significatifs, et les entiers se lisent en binaire, octal ou hexadécimal. Les durées sont aussi décomposées : 27 h 46 m 40 s.
+Les boutons du haut changent la lecture des résultats : √8 devient 2√2, 12V ÷ 4.7kΩ devient ≈ 2,6 mA en chiffres significatifs, et les entiers se lisent en binaire, octal ou hexadécimal. Les durées sont aussi décomposées : 27 h 46 m 40 s.
 
 PENSÉE POUR LE CLAVIER
 • Entrée passe à la ligne suivante, les flèches haut et bas changent de ligne

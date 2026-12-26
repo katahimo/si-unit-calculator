@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 
 import type { PinnedUnit } from "@/hooks/use-unit-rail";
+import { VALUE_FORMS } from "@/lib/answer-forms";
 import { CALCULATOR_TEXT_METRICS } from "@/lib/expression-text-size";
 import { lineReference } from "@/lib/history-auto-constants";
 import { LANGUAGE_META } from "@/lib/i18n";
@@ -9,8 +10,8 @@ import { COPY } from "./copy";
 import { LineRow, type Caret } from "./line-row";
 import { onStateChangedElsewhere, saveState, unitSystem, type PanelState } from "./settings";
 import { SettingsView } from "./settings-view";
-import { createLine, evaluateSheet, nextNumber, normalizeTyped, NOTATIONS, type SheetLine } from "./sheet";
-import { AnswerUnits, ExpressionUnits } from "./unit-chips";
+import { createLine, evaluateSheet, nextNumber, normalizeTyped, NOTATIONS, type Notation, type SheetLine } from "./sheet";
+import { AnswerUnits, ExpressionUnits, keepFocus } from "./unit-chips";
 
 const EXAMPLE = ["R = 4.7kΩ", "12V / R", "#2 × 10kΩ"];
 
@@ -183,12 +184,11 @@ export function App({ initial }: { initial: PanelState }) {
     focusLine(example[example.length - 1].id);
   };
 
-  // どの行にも効かない読み方は選べなくする（選んでも何も変わらない）。
+  // どの行にも効かない読み方は押せなくする（押しても何も変わらない）。
   const offered = new Set(evaluated.flatMap(({ answer }) => answer?.offers ?? []));
-  const selectNotation = (value: string) => {
-    const notation = NOTATIONS.find((id) => id === value);
-    if (notation) commit({ settings: { ...settings, notation } });
-  };
+  const notationLabel = (id: Notation) => (id === "exact" ? copy.fraction : id === "scientific" ? "10ⁿ" : id === "decimal" || id === "significant" ? copy.notations[id] : id);
+  // 進数は整数の答えがあるときだけ並べる。ほかはいつも同じ位置に置き、使えないときは押せなくする。
+  const shownNotations = NOTATIONS.filter((id) => VALUE_FORMS.some((form) => form === id) || id === settings.notation || offered.has(id));
 
   const isEmpty = lines.every((line) => !line.expression.trim());
   const metrics = CALCULATOR_TEXT_METRICS[settings.textSize];
@@ -204,18 +204,21 @@ export function App({ initial }: { initial: PanelState }) {
         </header>
       ) : (
         <header>
-          {isSettingsOpen ? <h1>{copy.settings}</h1> : (
-            <div className="notation">
-              <select aria-label={copy.notation} onChange={(event) => selectNotation(event.target.value)} title={copy.notation} value={settings.notation}>
-                {NOTATIONS.map((id) => <option disabled={id !== "decimal" && id !== settings.notation && !offered.has(id)} key={id} value={id}>{copy.notations[id]}</option>)}
-              </select>
-            </div>
-          )}
+          <h1>{isSettingsOpen ? copy.settings : "UnitCalc"}</h1>
           {isSettingsOpen || isEmpty ? null : <button className="text-button" onClick={() => setNotice({ kind: "confirmClear" })} type="button">{copy.clearAll}</button>}
           <button className="text-button" onClick={() => { pendingFocus.current = isSettingsOpen ? { id: active.id, caret: Infinity } : null; setNotice(null); setSettingsOpen(!isSettingsOpen); }} type="button">
             {isSettingsOpen ? copy.back : copy.settings}
           </button>
         </header>
+      )}
+      {isSettingsOpen ? null : (
+        <div aria-label={copy.notation} className="notations" role="group">
+          {shownNotations.map((id) => (
+            <button aria-pressed={id === settings.notation} disabled={id !== "decimal" && id !== settings.notation && !offered.has(id)} key={id} onClick={() => commit({ settings: { ...settings, notation: id } })} onMouseDown={keepFocus} title={copy.notations[id]} type="button">
+              {notationLabel(id)}
+            </button>
+          ))}
+        </div>
       )}
       {isSettingsOpen ? <SettingsView copy={copy} onChange={(next) => commit({ settings: next })} settings={settings} /> : (
         <main className="sheet" onClick={(event) => { if (event.target === event.currentTarget) startNewLine(); }}>
