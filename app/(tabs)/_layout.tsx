@@ -9,6 +9,7 @@ import { Platform } from "react-native";
 import { useColors } from "@/hooks/use-colors";
 import { useGlobalSettings } from "@/lib/global-settings";
 import { type AppLanguage } from "@/lib/i18n";
+import { WEB_CONTENT_MAX_WIDTH, webCenteredPadding } from "@/lib/web-max-width";
 
 // クイックアクションのtitle/subtitleは言語ごとに丸ごと複製する（英語を正としたRecordにして
 // 言語追加時のキー漏れ・要素数のずれを型エラーで検出できるようにする）。
@@ -69,6 +70,7 @@ export default function TabLayout() {
         tabBarInactiveTintColor: colors.tabIconDefault,
         headerShown: false,
         tabBarStyle: {
+          ...webCenteredPadding(WEB_CONTENT_MAX_WIDTH),
           paddingTop: 8,
           paddingBottom: bottomPadding,
           height: tabBarHeight,

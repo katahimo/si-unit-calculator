@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CALCULATOR_BANNER_HEIGHT, CalculatorBannerAd } from "@/components/ads/calculator-banner-ad";
 import { ScreenContainer } from "@/components/screen-container";
+import { useIsWideWeb } from "@/hooks/use-is-wide-web";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ConstantEditorSheet } from "@/components/ui/constant-editor-sheet";
 import { HiddenExpressionInput } from "@/components/ui/hidden-expression-input";
@@ -74,6 +75,7 @@ import {
   type UnitSuggestion,
 } from "@/lib/unit-input";
 import { convertQuantity, formatDimension, formatNumberForLocale, formatQuantity, getCompatibleUnitGroups, getGroupUnitsForSystem, getRegionalUnits, getUnitRegistration, isDimensionless, UNIT_GROUPS, type UnitGroup, type UnitOption } from "@/lib/units";
+import { WEB_CALCULATOR_MAX_WIDTH, WEB_DIALOG_MAX_WIDTH, WEB_SHEET_MAX_WIDTH, webMaxWidth } from "@/lib/web-max-width";
 
 // 結果の見せ方。小数を先頭にする（分数・π や科学表記で出せる値の方が少ないため、既定は常に小数）。
 // exact・scientific は出せるときだけチップを並べる（押しても何も変わらないボタンを作らない）。
@@ -533,9 +535,11 @@ export default function CalculatorScreen() {
   // 同じ640dpの端末でも「余裕のある段階」の寸法が使われ、結果カードだけが先に潰れる。
   // Webではバナーが出ないため、Playwrightの実測値はこの50dpを含まない（lib/calculator-layout.ts）。
   const { isBannerVisible } = useAds();
+  // PC の幅では、計算ボックスの右にキーパッドを並べる。
+  const isWide = useIsWideWeb();
   const layout = useMemo(
-    () => resolveCalculatorLayout({ bannerHeight: isBannerVisible ? CALCULATOR_BANNER_HEIGHT : 0, fontScale, height: windowHeight }),
-    [fontScale, isBannerVisible, windowHeight],
+    () => resolveCalculatorLayout({ bannerHeight: isBannerVisible ? CALCULATOR_BANNER_HEIGHT : 0, fontScale, height: windowHeight, sideBySide: isWide }),
+    [fontScale, isBannerVisible, isWide, windowHeight],
   );
   const { completeOnboarding, expressionTextSize, hasSeenOnboarding, isReady, language, locale, measuringStandard, resultDigits, t, unitGroupLabel, unitSystem } = useGlobalSettings();
   const textMetrics = CALCULATOR_TEXT_METRICS[expressionTextSize];
@@ -2173,8 +2177,8 @@ export default function CalculatorScreen() {
   );
 
   return (
-    <ScreenContainer className="px-4" containerClassName="bg-background">
-      <View style={styles.screen}>
+    <ScreenContainer className="px-4" containerClassName="bg-background" webContentMaxWidth={WEB_CALCULATOR_MAX_WIDTH}>
+      <View style={[styles.screen, isWide && styles.screenWide]}>
         {/* 広告はキーパッドの直上ではなく画面の最上部に置く。下に置くと、数字キーへ伸ばした指の
             すぐ先に「インストール」ボタンが並んで誤タップしやすく、入力欄と結果カードの間に
             割り込んで読む流れも切る（実機で指摘された）。 */}
@@ -2302,6 +2306,7 @@ export default function CalculatorScreen() {
         {/* 式キーボード（計算ノートと共用）。開いているパネル → ツール行 → 関数の行 → キーパッド。「単位」パネルに
             入るのは接頭語キーだけで、単位の候補は編集中の行の下に出す。 */}
         <ExpressionKeyboard
+          style={isWide ? styles.keyboardWide : undefined}
           language={language}
           layout={layout}
           tool={keyboardTool}
@@ -2564,6 +2569,9 @@ type CalculatorStyles = ReturnType<typeof createStyles>;
 const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout, textMetrics: TextMetrics) => StyleSheet.create(scaleFontSizes({
   // 画面全体を一枚に収め、縦スクロールを起こさない構成にする。
   screen: { flex: 1, gap: layout.screenGap, paddingBottom: layout.screenPaddingBottom, paddingTop: 2 },
+  screenWide: { flexDirection: "row", gap: 16, paddingTop: 12 },
+  // キーパッドは下端にそろえる。開くパネルの行数が変わっても、キーの位置が動かない。
+  keyboardWide: { alignSelf: "flex-end", width: 380 },
 
   // 計算ボックス。余った縦はすべてここへ回る。
   sheet: { flexBasis: 0, flexGrow: 1, flexShrink: 1, minHeight: layout.sheetMinHeight + layout.sheetFooterHeight },
@@ -2750,7 +2758,7 @@ const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout, textM
   // paddingBottom は呼び出し側（sheetStyle）が safe area の下端を足して上書きする。
   // maxHeight の "86%" は SHEET_MAX_HEIGHT_RATIO と同じ値にすること（キーボードが出ている間は
   // sheetStyle がその比から実測のキーボード高さを引いた数値で上書きする）。
-  compactSheet: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "86%", paddingBottom: SHEET_PADDING_BOTTOM, paddingHorizontal: 18, paddingTop: 12 },
+  compactSheet: { ...webMaxWidth(WEB_SHEET_MAX_WIDTH), backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "86%", paddingBottom: SHEET_PADDING_BOTTOM, paddingHorizontal: 18, paddingTop: 12 },
   sheetHeader: { alignItems: "flex-start", flexDirection: "row", justifyContent: "space-between", marginBottom: 10 },
   sheetTitle: { color: colors.foreground, fontSize: 20, fontWeight: "800" },
   sheetHeaderMain: { flex: 1, paddingRight: 10 },
@@ -2772,7 +2780,7 @@ const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout, textM
   helpBackdrop: { alignItems: "center", backgroundColor: colors.overlay, flex: 1, justifyContent: "center", padding: 24 },
   closeHelp: { alignItems: "center", backgroundColor: colors.surfaceSecondary, borderRadius: 16, height: 32, justifyContent: "center", width: 32 },
 
-  onboardingSheet: { backgroundColor: colors.surface, borderRadius: 22, padding: 22, width: "100%" },
+  onboardingSheet: { ...webMaxWidth(WEB_DIALOG_MAX_WIDTH), backgroundColor: colors.surface, borderRadius: 22, padding: 22, width: "100%" },
   onboardingExample: { alignSelf: "flex-start", backgroundColor: colors.primarySurface, borderColor: colors.primaryBorder, borderRadius: 10, borderWidth: 1, color: colors.primary, fontFamily: mono, fontSize: 13, fontWeight: "800", paddingHorizontal: 10, paddingVertical: 5 },
   onboardingTitle: { color: colors.foreground, fontSize: 21, fontWeight: "800", marginTop: 16 },
   onboardingBody: { color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: 8 },

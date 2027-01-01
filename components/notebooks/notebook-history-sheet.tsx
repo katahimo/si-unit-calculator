@@ -8,6 +8,7 @@ import { UNCATEGORIZED_CATEGORY_ID, type CalculationNotebook, type NotebookCateg
 import { localizedText, LANGUAGE_META, type AppLanguage } from "@/lib/i18n";
 import { PRESET_NOTEBOOK_CATEGORIES } from "@/lib/notebook-formulas";
 import type { ResolvedNotebookHistoryEntry } from "@/lib/notebook-history";
+import { WEB_SHEET_MAX_WIDTH, webMaxWidth } from "@/lib/web-max-width";
 
 type Props = {
   visible: boolean;
@@ -239,7 +240,7 @@ export function NotebookHistorySheet({ visible, language, entries, pinnedNoteboo
 
 const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   modalBackdrop: { backgroundColor: colors.overlay, flex: 1, justifyContent: "flex-end" },
-  compactSheet: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "86%", paddingBottom: 28, paddingHorizontal: 18, paddingTop: 12 },
+  compactSheet: { ...webMaxWidth(WEB_SHEET_MAX_WIDTH), backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "86%", paddingBottom: 28, paddingHorizontal: 18, paddingTop: 12 },
   sheetHeader: { alignItems: "flex-start", flexDirection: "row", justifyContent: "space-between", marginBottom: 10 },
   sheetHeaderMain: { flex: 1, paddingRight: 10 },
   sheetTitle: { color: colors.foreground, fontSize: 20, fontWeight: "800" },

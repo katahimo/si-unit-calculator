@@ -73,8 +73,11 @@ export const resolveFontFactor = (fontScale: number, cap = CALCULATOR_MAX_FONT_S
  * 無料ユーザーだけ50dp足りない状態で「余裕のある段階」の寸法が使われ、結果カードが先に潰れる。
  * **Webではバナーが出ない**ので、Playwrightで測った値はこの50dpを含まない——実機の無料ユーザーと
  * 突き合わせるときは必ずこの引き算を通すこと。
+ *
+ * `sideBySide` は計算ボックスとキーパッドを横に並べるとき（PC幅の Web）。縦を取り合わないので、
+ * パネルを1行に畳むのは、キーパッドだけで縦が埋まる高さ（スマホの横向きなど）に限る。
  */
-export const resolveCalculatorLayout = ({ bannerHeight = 0, fontScale, height }: { bannerHeight?: number; fontScale: number; height: number }): CalculatorLayout => {
+export const resolveCalculatorLayout = ({ bannerHeight = 0, fontScale, height, sideBySide = false }: { bannerHeight?: number; fontScale: number; height: number; sideBySide?: boolean }): CalculatorLayout => {
   const fontFactor = resolveFontFactor(fontScale);
   // 文字が上限いっぱいまで大きい端末は、同じ画面高さでも必要な縦が増える。高さをその倍率で
   // 割った「実効の高さ」で段階を選ぶと、フォント拡大と画面の低さを1つの物差しで扱える。
@@ -90,7 +93,7 @@ export const resolveCalculatorLayout = ({ bannerHeight = 0, fontScale, height }:
       : effectiveHeight >= DENSE_HEIGHT_THRESHOLD
         ? DENSE
         : ULTRA;
-  return { ...base, fontFactor, panelsScrollHorizontally: effectiveHeight < PANEL_GRID_HEIGHT };
+  return { ...base, fontFactor, panelsScrollHorizontally: effectiveHeight < (sideBySide ? DENSE_HEIGHT_THRESHOLD : PANEL_GRID_HEIGHT) };
 };
 
 const REGULAR_HEIGHT_THRESHOLD = 640;

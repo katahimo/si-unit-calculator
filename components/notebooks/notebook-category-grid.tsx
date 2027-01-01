@@ -11,6 +11,7 @@ import { localizedText, type AppLanguage } from "@/lib/i18n";
 import { categoryExportHasContent, collectExportCategoryIds } from "@/lib/notebook-category-export";
 import { PRESET_NOTEBOOK_CATEGORIES } from "@/lib/notebook-formulas";
 import { orderNotebookCategoriesForLanguage } from "@/lib/locale-relevance";
+import { WEB_DIALOG_MAX_WIDTH, webMaxWidth } from "@/lib/web-max-width";
 
 type Props = {
   language: AppLanguage;
@@ -256,7 +257,7 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   addCardLabel: { color: colors.primary, fontSize: 13, fontWeight: "800" },
   pressed: { opacity: 0.7 },
   promptBackdrop: { alignItems: "center", backgroundColor: colors.overlay, flex: 1, justifyContent: "center", padding: 24 },
-  promptCard: { backgroundColor: colors.surface, borderRadius: 18, padding: 18, width: "100%" },
+  promptCard: { ...webMaxWidth(WEB_DIALOG_MAX_WIDTH), backgroundColor: colors.surface, borderRadius: 18, padding: 18, width: "100%" },
   promptTitle: { color: colors.foreground, fontSize: 16, fontWeight: "800", marginBottom: 12 },
   promptInput: { backgroundColor: colors.background, borderColor: colors.border, borderRadius: 11, borderWidth: 1, color: colors.foreground, fontSize: 15, minHeight: 46, paddingHorizontal: 12 },
   promptActions: { flexDirection: "row", gap: 8, justifyContent: "flex-end", marginTop: 14 },
