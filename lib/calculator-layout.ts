@@ -75,7 +75,7 @@ export const resolveFontFactor = (fontScale: number, cap = CALCULATOR_MAX_FONT_S
  * 突き合わせるときは必ずこの引き算を通すこと。
  *
  * `sideBySide` は計算ボックスとキーパッドを横に並べるとき（PC幅の Web）。縦を取り合わないので、
- * パネルを1行に畳まない。
+ * パネルを1行に畳むのは、キーパッドだけで縦が埋まる高さ（スマホの横向きなど）に限る。
  */
 export const resolveCalculatorLayout = ({ bannerHeight = 0, fontScale, height, sideBySide = false }: { bannerHeight?: number; fontScale: number; height: number; sideBySide?: boolean }): CalculatorLayout => {
   const fontFactor = resolveFontFactor(fontScale);
@@ -93,7 +93,7 @@ export const resolveCalculatorLayout = ({ bannerHeight = 0, fontScale, height, s
       : effectiveHeight >= DENSE_HEIGHT_THRESHOLD
         ? DENSE
         : ULTRA;
-  return { ...base, fontFactor, panelsScrollHorizontally: !sideBySide && effectiveHeight < PANEL_GRID_HEIGHT };
+  return { ...base, fontFactor, panelsScrollHorizontally: effectiveHeight < (sideBySide ? DENSE_HEIGHT_THRESHOLD : PANEL_GRID_HEIGHT) };
 };
 
 const REGULAR_HEIGHT_THRESHOLD = 640;

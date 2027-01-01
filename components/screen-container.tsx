@@ -7,8 +7,11 @@ import { cn } from "@/lib/utils";
 import { WEB_CONTENT_MAX_WIDTH, webMaxWidth } from "@/lib/web-max-width";
 
 // 中央に寄せた中身の左右の余白でも、ホイールで中身をスクロールできるようにする（Web だけ）。
-const scrollFromMargin = (event: WheelEvent, content: HTMLElement | null) => {
-  if (!content || content.contains(event.target as Node)) return;
+// Modal のイベントも React の親子関係でここへ届くので、DOM 上でこの画面の中にあるものだけを扱う。
+const scrollFromMargin = (event: WheelEvent, screen: HTMLElement, content: HTMLElement | null) => {
+  const target = event.target as Node;
+  // Ctrl + ホイールはブラウザの拡大・縮小。
+  if (event.ctrlKey || !content || content.contains(target) || !screen.contains(target)) return;
   const scroller = Array.from(content.querySelectorAll<HTMLElement>("div")).find(
     (element) => element.scrollHeight > element.clientHeight && /auto|scroll/.test(getComputedStyle(element).overflowY),
   );
@@ -74,7 +77,7 @@ export function ScreenContainer({
   const contentRef = useRef<View>(null);
   // onWheel は react-native-web だけが受け取る props で、React Native の型には無い。
   const wheelProps = Platform.OS === "web"
-    ? { onWheel: (event: { nativeEvent: WheelEvent }) => scrollFromMargin(event.nativeEvent, contentRef.current as unknown as HTMLElement | null) }
+    ? { onWheel: (event: { currentTarget: HTMLElement; nativeEvent: WheelEvent }) => scrollFromMargin(event.nativeEvent, event.currentTarget, contentRef.current as unknown as HTMLElement | null) }
     : null;
   return (
     <View
