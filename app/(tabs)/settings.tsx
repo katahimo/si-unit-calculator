@@ -3,6 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import { useRouter } from "expo-router";
 
 import { ScreenContainer } from "@/components/screen-container";
+import { GooglePlayCard } from "@/components/store/google-play";
 import { BackupCard } from "@/components/settings/backup-card";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -248,6 +249,7 @@ export default function SettingsScreen() {
         </Pressable>
         {resetPresetsNotice ? <Text style={styles.description}>{resetPresetsNotice}</Text> : null}
       </SettingsSection>
+      <GooglePlayCard note="transfer" />
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push("/privacy-policy")}

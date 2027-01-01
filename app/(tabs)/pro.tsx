@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
+import { GooglePlayButton } from "@/components/store/google-play";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { type ThemeColorPalette } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
@@ -30,7 +31,7 @@ const EN_COPY = {
   // priceLabelがまだ取得できていない間はbuyWithPriceを使えないので、価格なしの文言をunlockProとして別に持つ。
   buyWithPrice: (price: string) => `Unlock for ${price}`, unlockPro: "Unlock Pro",
   oneTimeNote: "One-time purchase — no recurring charge.", restorePurchase: "Restore purchase", restoreHint: "Reinstalled the app or switched devices? Restore your purchase here.",
-  previewNote: "This is a web preview. Actual purchases are available in the iOS/Android store release.",
+  previewNote: "This is a web preview. Purchases are available in the Android app.",
   activeTitle: "Pro features are available", activeText: "Enjoy an ad-free experience, with CSV export and your saved unit sets available.",
   unitsTitle: "My unit sets", unitsText: "Units you select here appear in the unit input on the calculator tab.",
 };
@@ -49,7 +50,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     actionTitle: "Proにアップグレード", actionText: "一度購入すると、このストアアカウントでProが永続的に使えるようになります（月額課金なし）。機種変更・再インストール後は下記から復元できます。",
     buyWithPrice: (price: string) => `${price} で買い切り購入`, unlockPro: "Proを購入",
     oneTimeNote: "買い切り・月額課金はありません。", restorePurchase: "購入を復元", restoreHint: "機種変更や再インストール後はこちらから復元できます。",
-    previewNote: "現在はWebプレビューです。実購入はiOS／Androidのストア版でご利用いただけます。",
+    previewNote: "現在はWebプレビューです。購入は Android アプリでできます。",
     activeTitle: "Pro機能を利用できます", activeText: "広告なしで、CSVエクスポートと保存済みのマイ単位を利用できます。",
     unitsTitle: "マイ単位セット", unitsText: "よく使う単位を選択すると、計算タブの単位入力に表示されます。",
   },
@@ -66,7 +67,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     actionTitle: "Actualizar a Pro", actionText: "Compra una vez y Pro se desbloquea de forma permanente en esta cuenta de la tienda, sin cargos recurrentes. Si reinstalas la app o cambias de dispositivo, restáurala más abajo.",
     buyWithPrice: (price: string) => `Desbloquear por ${price}`, unlockPro: "Desbloquear Pro",
     oneTimeNote: "Compra única, sin cargos recurrentes.", restorePurchase: "Restaurar compra", restoreHint: "¿Reinstalaste la app o cambiaste de dispositivo? Restaura tu compra aquí.",
-    previewNote: "Esto es una vista previa web. Las compras reales están disponibles en la versión de la tienda de iOS/Android.",
+    previewNote: "Esto es una vista previa web. Las compras están disponibles en la app para Android.",
     activeTitle: "Las funciones Pro están disponibles", activeText: "Disfruta de una experiencia sin anuncios, con exportación CSV y tus conjuntos de unidades guardados disponibles.",
     unitsTitle: "Mis conjuntos de unidades", unitsText: "Las unidades que selecciones aquí aparecerán en la entrada de unidades de la pestaña de la calculadora.",
   },
@@ -83,7 +84,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     actionTitle: "Fazer upgrade para Pro", actionText: "Compre uma vez e o Pro é desbloqueado permanentemente nesta conta da loja, sem cobrança recorrente. Se reinstalar o app ou trocar de aparelho, restaure abaixo.",
     buyWithPrice: (price: string) => `Desbloquear por ${price}`, unlockPro: "Desbloquear o Pro",
     oneTimeNote: "Compra única, sem cobrança recorrente.", restorePurchase: "Restaurar compra", restoreHint: "Reinstalou o app ou trocou de aparelho? Restaure sua compra aqui.",
-    previewNote: "Esta é uma prévia web. As compras reais estão disponíveis na versão da loja iOS/Android.",
+    previewNote: "Esta é uma prévia web. As compras estão disponíveis no app para Android.",
     activeTitle: "Os recursos Pro estão disponíveis", activeText: "Aproveite uma experiência sem anúncios, com exportação CSV e seus conjuntos de unidades salvos disponíveis.",
     unitsTitle: "Meus conjuntos de unidades", unitsText: "As unidades selecionadas aqui aparecem na entrada de unidades da aba da calculadora.",
   },
@@ -100,7 +101,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     actionTitle: "Auf Pro upgraden", actionText: "Einmal kaufen, und Pro ist dauerhaft für dieses Store-Konto freigeschaltet — keine wiederkehrenden Kosten. Wenn du die App neu installierst oder das Gerät wechselst, kannst du weiter unten wiederherstellen.",
     buyWithPrice: (price: string) => `Für ${price} freischalten`, unlockPro: "Pro freischalten",
     oneTimeNote: "Einmalkauf — keine wiederkehrenden Kosten.", restorePurchase: "Kauf wiederherstellen", restoreHint: "App neu installiert oder Gerät gewechselt? Hier kannst du deinen Kauf wiederherstellen.",
-    previewNote: "Dies ist eine Web-Vorschau. Echte Käufe sind in der iOS/Android-Store-Version verfügbar.",
+    previewNote: "Dies ist eine Web-Vorschau. Käufe sind in der Android-App möglich.",
     activeTitle: "Pro-Funktionen sind verfügbar", activeText: "Genieße eine werbefreie Nutzung mit CSV-Export und deinen gespeicherten Einheitensets.",
     unitsTitle: "Meine Einheitensets", unitsText: "Hier ausgewählte Einheiten erscheinen bei der Einheiteneingabe im Rechner-Tab.",
   },
@@ -117,7 +118,7 @@ const COPY: Record<AppLanguage, typeof EN_COPY> = {
     actionTitle: "Passer à Pro", actionText: "Achetez une fois et Pro est débloqué de façon permanente sur ce compte de la boutique, sans frais récurrents. Si vous réinstallez l'application ou changez d'appareil, restaurez-le ci-dessous.",
     buyWithPrice: (price: string) => `Débloquer pour ${price}`, unlockPro: "Débloquer Pro",
     oneTimeNote: "Achat unique, sans frais récurrents.", restorePurchase: "Restaurer l'achat", restoreHint: "Application réinstallée ou nouvel appareil ? Restaurez votre achat ici.",
-    previewNote: "Ceci est un aperçu web. Les achats réels sont disponibles dans la version du store iOS/Android.",
+    previewNote: "Ceci est un aperçu web. Les achats se font dans l'application Android.",
     activeTitle: "Les fonctionnalités Pro sont disponibles", activeText: "Profitez d'une expérience sans publicité, avec l'export CSV et vos ensembles d'unités enregistrés.",
     unitsTitle: "Mes ensembles d'unités", unitsText: "Les unités sélectionnées ici apparaissent dans la saisie d'unités de l'onglet calculatrice.",
   },
@@ -171,6 +172,7 @@ export default function ProScreen() {
             <Pressable onPress={() => void restorePurchases()} disabled={isPurchasing} style={({ pressed }) => [styles.restoreButton, pressed && styles.pressed]}><Text style={styles.restoreText}>{copy.restorePurchase}</Text></Pressable>
             <Text style={styles.restoreHint}>{copy.restoreHint}</Text>
             {!isNativePurchaseAvailable ? <Text style={styles.previewNote}>{copy.previewNote}</Text> : null}
+            {!isNativePurchaseAvailable ? <GooglePlayButton style={styles.storeButton} /> : null}
           </View>
         ) : (
           <View style={styles.activeCard}><Text style={styles.activeTitle}>{copy.activeTitle}</Text><Text style={styles.activeText}>{copy.activeText}</Text></View>
@@ -221,6 +223,7 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   restoreButton: { alignItems: "center", marginTop: 12, paddingVertical: 8 },
   restoreText: { color: colors.primary, fontSize: 13, fontWeight: "700" },
   restoreHint: { color: colors.muted, fontSize: 11, lineHeight: 15, marginTop: 4, textAlign: "center" },
+  storeButton: { alignSelf: "center", marginTop: 10 },
   previewNote: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 8, textAlign: "center" },
   activeCard: { backgroundColor: colors.successSurface, borderColor: colors.successBorder, borderRadius: 18, borderWidth: 1, padding: 17 },
   activeTitle: { color: colors.success, fontSize: 17, fontWeight: "800" },

@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CALCULATOR_BANNER_HEIGHT, CalculatorBannerAd } from "@/components/ads/calculator-banner-ad";
 import { ScreenContainer } from "@/components/screen-container";
+import { GOOGLE_PLAY_BAR_HEIGHT, GooglePlayBar, GooglePlayCard, useGooglePlayBar } from "@/components/store/google-play";
 import { useIsWideWeb } from "@/hooks/use-is-wide-web";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ConstantEditorSheet } from "@/components/ui/constant-editor-sheet";
@@ -537,9 +538,11 @@ export default function CalculatorScreen() {
   const { isBannerVisible } = useAds();
   // PC の幅では、計算ボックスの右にキーパッドを並べる。
   const isWide = useIsWideWeb();
+  const googlePlayBar = useGooglePlayBar();
+  const topBarHeight = isBannerVisible ? CALCULATOR_BANNER_HEIGHT : googlePlayBar.isVisible ? GOOGLE_PLAY_BAR_HEIGHT : 0;
   const layout = useMemo(
-    () => resolveCalculatorLayout({ bannerHeight: isBannerVisible ? CALCULATOR_BANNER_HEIGHT : 0, fontScale, height: windowHeight, sideBySide: isWide }),
-    [fontScale, isBannerVisible, isWide, windowHeight],
+    () => resolveCalculatorLayout({ bannerHeight: topBarHeight, fontScale, height: windowHeight, sideBySide: isWide }),
+    [fontScale, isWide, topBarHeight, windowHeight],
   );
   const { completeOnboarding, expressionTextSize, hasSeenOnboarding, isReady, language, locale, measuringStandard, resultDigits, t, unitGroupLabel, unitSystem } = useGlobalSettings();
   const textMetrics = CALCULATOR_TEXT_METRICS[expressionTextSize];
@@ -2183,6 +2186,10 @@ export default function CalculatorScreen() {
             すぐ先に「インストール」ボタンが並んで誤タップしやすく、入力欄と結果カードの間に
             割り込んで読む流れも切る（実機で指摘された）。 */}
         <CalculatorBannerAd />
+        {googlePlayBar.isVisible ? <GooglePlayBar onDismiss={googlePlayBar.dismiss} /> : null}
+        {/* キーパッドの上の空きに置く。`ABC` パネルを開いても重ならないよう、低い画面では帯にする。 */}
+        {isWide && windowHeight >= STORE_CARD_MIN_HEIGHT ? <GooglePlayCard style={styles.storeWide} /> : null}
+        {isWide && windowHeight < STORE_CARD_MIN_HEIGHT && windowHeight >= STORE_BAR_MIN_HEIGHT ? <GooglePlayBar style={styles.storeWide} /> : null}
         {/* 計算ボックス。1行に1つの計算を上から並べ、いちばん下が入力中の行。行番号は枠の外に出す。
             番号も一緒にスクロールさせるため、枠は ScrollView の下に別に敷く。 */}
         <View style={styles.sheet}>
@@ -2562,6 +2569,9 @@ export default function CalculatorScreen() {
 }
 
 const mono = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });
+const WIDE_KEYBOARD_WIDTH = 380;
+const STORE_CARD_MIN_HEIGHT = 740;
+const STORE_BAR_MIN_HEIGHT = 560;
 
 type CalculatorStyles = ReturnType<typeof createStyles>;
 
@@ -2571,7 +2581,9 @@ const createStyles = (colors: ThemeColorPalette, layout: CalculatorLayout, textM
   screen: { flex: 1, gap: layout.screenGap, paddingBottom: layout.screenPaddingBottom, paddingTop: 2 },
   screenWide: { flexDirection: "row", gap: 16, paddingTop: 12 },
   // キーパッドは下端にそろえる。開くパネルの行数が変わっても、キーの位置が動かない。
-  keyboardWide: { alignSelf: "flex-end", width: 380 },
+  // 定数が多いとパネルが伸びてストアの案内に届く。そのときはキーの側を上に見せる。
+  keyboardWide: { alignSelf: "flex-end", backgroundColor: colors.background, width: WIDE_KEYBOARD_WIDTH },
+  storeWide: { marginTop: 0, position: "absolute", right: 0, top: 12, width: WIDE_KEYBOARD_WIDTH },
 
   // 計算ボックス。余った縦はすべてここへ回る。
   sheet: { flexBasis: 0, flexGrow: 1, flexShrink: 1, minHeight: layout.sheetMinHeight + layout.sheetFooterHeight },

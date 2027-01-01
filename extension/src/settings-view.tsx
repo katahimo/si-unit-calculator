@@ -2,13 +2,12 @@ import type { ReactNode } from "react";
 
 import { EXPRESSION_TEXT_SIZES, parseStoredExpressionTextSize } from "@/lib/expression-text-size";
 import { APP_LANGUAGES, isAppLanguage, LANGUAGE_META } from "@/lib/i18n";
+import { PLAY_STORE_URL } from "@/lib/play-store";
 import { RESULT_DIGITS_OPTIONS } from "@/lib/result-digits";
 import { RESULT_DIGITS_UNLIMITED } from "@/lib/units";
 
 import type { Copy } from "./copy";
 import type { Settings } from "./settings";
-
-const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.app.siunitcalculator";
 
 function Field({ children, label, onChange, value }: { children: ReactNode; label: string; onChange: (value: string) => void; value: string }) {
   return (
