@@ -20,6 +20,7 @@ import { resolveSheetKeyboardLayout } from "@/lib/sheet-layout";
 import { unitErrorMessage } from "@/lib/unit-errors";
 import { analyzeExpression, prefixEntryStillValid, replaceExpressionRange, resolvePrefixKeyPress, shouldResetPaletteForKey, type PrefixEntry } from "@/lib/unit-input";
 import { formatQuantity, type SavedConstant, type UnitSystem } from "@/lib/units";
+import { WEB_SHEET_MAX_WIDTH, webMaxWidth } from "@/lib/web-max-width";
 
 const mono = Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" });
 
@@ -392,7 +393,7 @@ const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   backdrop: { backgroundColor: colors.overlay, flex: 1, justifyContent: "flex-end" },
   // paddingBottom / maxHeight は resolveSheetKeyboardLayout が上書きする。
   // maxHeight の "86%" は SHEET_MAX_HEIGHT_RATIO と同じ値にすること。
-  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "86%", paddingHorizontal: 18, paddingTop: 10 },
+  sheet: { ...webMaxWidth(WEB_SHEET_MAX_WIDTH), backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "86%", paddingHorizontal: 18, paddingTop: 10 },
   handle: { alignSelf: "center", backgroundColor: colors.border, borderRadius: 3, height: 5, width: 42 },
   header: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", paddingBottom: 8, paddingTop: 12 },
   headerButtons: { flexDirection: "row", gap: 8 },

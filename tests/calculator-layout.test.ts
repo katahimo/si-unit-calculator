@@ -146,3 +146,10 @@ describe("screenPaddingBottom（キーパッド下段とタブバーの間の余
     expect(resolveCalculatorLayout({ fontScale: 1.5, height: 640 }).screenPaddingBottom).toBe(4);
   });
 });
+
+describe("横に並べる配置", () => {
+  it("低い画面でも、横に並べるときはパネルを1行に畳まない", () => {
+    expect(resolveCalculatorLayout({ fontScale: 1, height: 600 }).panelsScrollHorizontally).toBe(true);
+    expect(resolveCalculatorLayout({ fontScale: 1, height: 600, sideBySide: true }).panelsScrollHorizontally).toBe(false);
+  });
+});

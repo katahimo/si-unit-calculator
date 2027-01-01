@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { type ThemeColorPalette } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
+import { WEB_DIALOG_MAX_WIDTH, webMaxWidth } from "@/lib/web-max-width";
 
 type Props = {
   visible: boolean;
@@ -45,7 +46,7 @@ export function ConfirmDialog({ visible, title, message, cancelLabel, confirmLab
 
 const createStyles = (colors: ThemeColorPalette) => StyleSheet.create({
   backdrop: { alignItems: "center", backgroundColor: colors.overlay, flex: 1, justifyContent: "center", padding: 24 },
-  card: { backgroundColor: colors.surface, borderRadius: 18, padding: 18, width: "100%" },
+  card: { ...webMaxWidth(WEB_DIALOG_MAX_WIDTH), backgroundColor: colors.surface, borderRadius: 18, padding: 18, width: "100%" },
   title: { color: colors.foreground, fontSize: 16, fontWeight: "800" },
   message: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 8 },
   actions: { flexDirection: "row", gap: 8, justifyContent: "flex-end", marginTop: 16 },
